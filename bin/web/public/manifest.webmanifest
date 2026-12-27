@@ -1,0 +1,30 @@
+{
+  "name": "心海 · Kokomi",
+  "short_name": "Kokomi",
+  "description": "海祇岛的现人神巫女，在屏幕里陪你聊天。",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#17306b",
+  "theme_color": "#17306b",
+  "icons": [
+    {
+      "src": "/art/app-icon/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/art/app-icon/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/art/app-icon/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

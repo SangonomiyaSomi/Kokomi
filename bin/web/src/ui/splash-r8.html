@@ -1,0 +1,1549 @@
+<!doctype html>
+<html lang="zh-CN"
+      data-splash-total-ms="10700"
+      data-splash-first-star-ms="400"
+      data-splash-segment-ms="1900"
+      data-splash-outro-ms="700"
+      data-splash-all-lit-ms="10000"
+      data-splash-lit-beat-ms="1900"
+      data-splash-sixth-lit-ms="9500"
+      data-splash-rays-light-ms="500"
+      data-splash-phase="boot"
+      data-splash-lit="0"
+      data-splash-active-segment="-1"
+      data-splash-all-lit="false">
+<head>
+<meta charset="utf-8">
+<title>心海 · Kokomi</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; font-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+  /* ==========================================================================
+     心海 · Kokomi —— 启动画面「星轨依次点亮」／r8-waterthread-6：「r7 的 8 向星芒 + 每颗命之座 0.5s 整星绽放 + r8 细水光丝（仅五条主连线；无额外渐现边）」
+     只看星点、光束、直线连线与水纹底纹：没有命之座圆徽、没有命之座名字、没有旧品牌大字。
+
+     画面几何（单一来源）：
+       舞台坐标 1000 × 562.5（16:9），SVG viewBox 与 .stage 宽高严格同比例；所有星点与光束都在
+       这一张 SVG 上，所以星、线、头部的坐标天然一致，随窗口等比缩放，不拉伸。
+       六颗星取自原图 3840×2160 的像素位置，经同一平移/等比缩放落到舞台上：
+         X = 500 + (原图X - 1950) × 0.405
+         Y = 281.25 + (原图Y - 1064) × 0.405
+       原图坐标：中心(2037,1103) 内左(1551,929) 顶部(1914,464) 右中(2422,1133) 底部(1914,1600) 最左(1252,1093)。
+       路径（5 段，均沿原图亮线）：中心 → 内左 → 顶部 → 右中 → 底部 → 最左。
+       水纹底图是从 resources 的透明底大图裁出的高分辨率线稿（assets/splash/constellation-watermark.png），
+       不含任何游戏 UI、文字或 UID；错误提示卡片上的小图标仍是 assets/icon.png。
+
+     时序（r8-waterthread-6 · 2026-12-27 修订；唯一时钟仍是 performance.now() 单调时钟；rAF 只负责把时钟画出来，不用串联 setTimeout 计时）：
+        0 ms          时钟起点；中心星开始整星 0.5s 绽放（0→500 ms 完全点亮）
+        400 ms        中心星核心满亮并射出第一束光：第 1 段 中心→内左 出发（本段行进 1500 ms）
+        1900 ms       第 1 段光珠抵达「内左」→ 内左开始点亮；同时从「内左」射向「顶部」（之后每段行进 1900 ms）
+        3800 ms       第 2 段抵达「顶部」→ 顶部开始点亮；射向「右中」
+        5700 ms       第 3 段抵达「右中」→ 右中开始点亮；射向「底部」
+        7600 ms       第 4 段抵达「底部」→ 底部开始点亮；射向「最左」
+        9500 ms       第 5 段抵达「最左」→ 第 6 个命之座（最左）开始点亮（点亮间隔统一 1900 ms：0 → 1900 → 3800 → 5700 → 7600 → 9500）
+        10000 ms      第 6 颗整星 0.5s 绽放完成（9500→10000 ms 完整展示）；六颗全部点亮（allLit），开始 700 ms 收束
+        10700 ms      收束结束，动画完成（totalMs）。主进程在此时（再加极短余量 LOADING_REVEAL_LEAD_MS=30 ms）切入主界面。
+       到点后的状态由时钟计算，不依赖帧率或 DOM 测量。
+     星体 / 星芒形制恢复 r7（8 向星芒；光珠未到只显示冷蓝暗星，抵达后才开始点亮）：核心/内光在开始点亮后 0.3 s 内满亮；
+     每颗命之座从开始点亮到完全点亮需 0.5 s——整颗星辉（核/内光/外晕/星芒）用 smootherstep 从非常小放大到最终大小并渐显（中心星自开场 0 ms 起同样 0.5 s）。连线为 r8 细水光丝，全图只有五条主丝，无第 6 条渐现边。
+
+     只读状态（供验收读取）：
+       window.__kokomiSplash            静态配置 + 实时 getter：totalMs / firstStarMs / segmentMs / outroMs /
+                                       allLitMs / order / segments / startedAt / startedAtEpoch / completedAt /
+                                       completedAtEpoch / doneAt / lit / activeSegment / progress / segmentProgress /
+                                       allLit / done / phase / reducedMotion
+       window.__kokomiSplashState()     调用时按 performance.now() 即时计算的完整快照（不是上一帧的缓存）
+       r6 新增只读：__kokomiSplash.design（星辉/让空/光带/流丝设计参数）、__kokomiSplash.flowClockMs 与 __kokomiSplash.flow（当前流动时钟与各层流丝速度/周期/固定种子）；
+       __kokomiSplashState().flowClockMs（= min(已过毫秒, 10700)；reduced/错误页为 0）。既有字段与语义一律未改。
+       <html data-splash-*>             total-ms / first-star-ms / segment-ms / outro-ms / all-lit-ms / phase /
+                                       lit / active-segment / all-lit / started-at(epoch ms) / completed-at(epoch ms) /
+                                       progress / segment-progress / elapsed-ms / reduced-motion 等
+       startedAt / completedAt 是 performance.now() 毫秒；带 Epoch 后缀的是 Date.now() 毫秒，便于与主进程/导航时间对齐。
+     ========================================================================== */
+
+  /* ---------- 统一字体：整个壳的文字都用桌面素材里的原神字体（本地文件，不内联、不联网） ---------- */
+  @font-face {
+    font-family: "Kokomi UI";
+    src: url("fonts/gi-zh-cn.ttf") format("truetype");
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; padding: 0; }
+  html { background: #040817; overflow: hidden; }   /* 永不出现滚动条（含头部光晕短暂伸出舞台的部分） */
+  body {
+    /* 舞台宽 1000、高 562.5；--stage 是舞台实际宽度（随窗口宽、高取较小者，始终等比）。 */
+    --stage: min(1180px, 94vw, calc((100vh - 156px) * 1.7777778));
+    position: relative;
+    width: 100%;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(120% 88% at 50% 36%, rgba(23, 50, 130, .72) 0%, rgba(15, 35, 100, .50) 24%, rgba(10, 25, 74, .32) 46%, rgba(7, 17, 54, .10) 66%, rgba(7, 17, 54, 0) 82%),
+      radial-gradient(82% 64% at 50% 108%, rgba(22, 106, 228, .46) 0%, rgba(15, 82, 188, .23) 36%, rgba(15, 82, 188, 0) 70%),
+      radial-gradient(60% 52% at 0% 94%, rgba(24, 106, 228, .30) 0%, rgba(24, 106, 228, 0) 72%),
+      radial-gradient(54% 46% at 100% 88%, rgba(72, 66, 210, .20) 0%, rgba(72, 66, 210, 0) 72%),
+      radial-gradient(62% 52% at 50% 48%, rgba(28, 62, 176, .20) 0%, rgba(28, 62, 176, 0) 70%),
+      linear-gradient(180deg, #04091C 0%, #060E28 34%, #071431 62%, #061229 83%, #050D22 100%);
+    background-color: #050B20;
+    color: #DCEBFF;
+    font-family: "Kokomi UI", sans-serif;
+    font-weight: 400;
+    -webkit-app-region: drag;            /* 无边框窗口整页可拖动（错误详情区单独恢复 no-drag 以便选择文字） */
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: default;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  /* theme=light / dark / navy：启动画面始终是深蓝星夜；主题类保留用于兼容旧链接与脚本，不改变星轨识别度。 */
+  body.theme-light { color: #E6F2FF; }
+
+  /* ---------- 夜空：静态星点 / 少量缓慢闪烁的星尘 / 暗角 ---------- */
+  .sky { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  .stars-static {
+    position: absolute; inset: 0; opacity: .86;
+    background-image:
+      radial-gradient(1.25px 1.25px at 5.5% 17%, rgba(222, 240, 255, .78) 45%, rgba(222, 240, 255, 0) 100%),
+      radial-gradient(1px 1px at 9% 46%, rgba(166, 211, 255, .46) 45%, rgba(166, 211, 255, 0) 100%),
+      radial-gradient(1.6px 1.6px at 13.5% 9%, rgba(255, 255, 255, .64) 45%, rgba(255, 255, 255, 0) 100%),
+      radial-gradient(1px 1px at 16% 74%, rgba(180, 216, 255, .44) 45%, rgba(180, 216, 255, 0) 100%),
+      radial-gradient(1.25px 1.25px at 21% 30%, rgba(255, 226, 188, .56) 45%, rgba(255, 226, 188, 0) 100%),
+      radial-gradient(1px 1px at 24.5% 53%, rgba(180, 214, 255, .36) 45%, rgba(180, 214, 255, 0) 100%),
+      radial-gradient(1.6px 1.6px at 28.5% 14%, rgba(230, 243, 255, .66) 45%, rgba(230, 243, 255, 0) 100%),
+      radial-gradient(1px 1px at 32% 64%, rgba(168, 205, 255, .36) 45%, rgba(168, 205, 255, 0) 100%),
+      radial-gradient(1.2px 1.2px at 36% 88%, rgba(255, 226, 186, .46) 45%, rgba(255, 226, 186, 0) 100%),
+      radial-gradient(1px 1px at 39% 8%, rgba(205, 228, 255, .48) 45%, rgba(205, 228, 255, 0) 100%),
+      radial-gradient(1px 1px at 43% 94%, rgba(180, 214, 255, .40) 45%, rgba(180, 214, 255, 0) 100%),
+      radial-gradient(1px 1px at 47% 16%, rgba(180, 214, 255, .32) 45%, rgba(180, 214, 255, 0) 100%),
+      radial-gradient(1.3px 1.3px at 52% 7%, rgba(255, 255, 255, .56) 45%, rgba(255, 255, 255, 0) 100%),
+      radial-gradient(1px 1px at 55% 91%, rgba(255, 226, 190, .40) 45%, rgba(255, 226, 190, 0) 100%),
+      radial-gradient(1.5px 1.5px at 60% 22%, rgba(210, 234, 255, .46) 45%, rgba(210, 234, 255, 0) 100%),
+      radial-gradient(1px 1px at 63.5% 69%, rgba(168, 205, 255, .30) 45%, rgba(168, 205, 255, 0) 100%),
+      radial-gradient(1.2px 1.2px at 67% 12%, rgba(255, 226, 190, .52) 45%, rgba(255, 226, 190, 0) 100%),
+      radial-gradient(1px 1px at 70.5% 47%, rgba(190, 220, 255, .30) 45%, rgba(190, 220, 255, 0) 100%),
+      radial-gradient(1.6px 1.6px at 75% 83%, rgba(222, 240, 255, .58) 45%, rgba(222, 240, 255, 0) 100%),
+      radial-gradient(1px 1px at 78.5% 29%, rgba(166, 211, 255, .42) 45%, rgba(166, 211, 255, 0) 100%),
+      radial-gradient(1.25px 1.25px at 82% 60%, rgba(255, 255, 255, .46) 45%, rgba(255, 255, 255, 0) 100%),
+      radial-gradient(1px 1px at 85% 92%, rgba(166, 211, 255, .44) 45%, rgba(166, 211, 255, 0) 100%),
+      radial-gradient(1.55px 1.55px at 89% 15%, rgba(255, 228, 190, .58) 45%, rgba(255, 228, 190, 0) 100%),
+      radial-gradient(1px 1px at 92.5% 44%, rgba(190, 220, 255, .44) 45%, rgba(190, 220, 255, 0) 100%),
+      radial-gradient(1.2px 1.2px at 96% 71%, rgba(222, 240, 255, .50) 45%, rgba(222, 240, 255, 0) 100%),
+      radial-gradient(1px 1px at 97% 88%, rgba(166, 211, 255, .38) 45%, rgba(166, 211, 255, 0) 100%),
+      radial-gradient(1px 1px at 2.5% 86%, rgba(190, 220, 255, .42) 45%, rgba(190, 220, 255, 0) 100%),
+      radial-gradient(1.3px 1.3px at 7% 63%, rgba(255, 232, 200, .44) 45%, rgba(255, 232, 200, 0) 100%),
+      radial-gradient(1.8px 1.8px at 3.8% 33%, rgba(255, 255, 255, .82) 30%, rgba(255, 255, 255, 0) 100%),
+      radial-gradient(6px 6px at 3.8% 33%, rgba(140, 200, 255, .20) 0%, rgba(140, 200, 255, 0) 100%),
+      radial-gradient(1.8px 1.8px at 95.5% 34%, rgba(255, 242, 214, .88) 30%, rgba(255, 242, 214, 0) 100%),
+      radial-gradient(7px 7px at 95.5% 34%, rgba(255, 220, 160, .15) 0%, rgba(255, 220, 160, 0) 100%),
+      radial-gradient(1.75px 1.75px at 11% 9.5%, rgba(255, 255, 255, .86) 30%, rgba(255, 255, 255, 0) 100%),
+      radial-gradient(7px 7px at 11% 9.5%, rgba(140, 200, 255, .18) 0%, rgba(140, 200, 255, 0) 100%),
+      radial-gradient(1.75px 1.75px at 91% 9%, rgba(255, 238, 210, .84) 30%, rgba(255, 238, 210, 0) 100%),
+      radial-gradient(7px 7px at 91% 9%, rgba(255, 206, 160, .14) 0%, rgba(255, 206, 160, 0) 100%);
+  }
+  /* 两组缓慢闪烁的星尘：位置用 vw/vh，随窗口铺开；只有少量星点在呼吸（均避开中央星图区，免得抢戏） */
+  .stars {
+    position: absolute; left: 0; top: 0; width: 2px; height: 2px; border-radius: 50%;
+    background: transparent; opacity: .58;
+  }
+  .stars-a {
+    box-shadow:
+      7vw 15vh 0 0 rgba(222, 244, 255, .85),
+      18vw 5vh 0 -.3px rgba(255, 227, 170, .72),
+      28vw 20vh 0 -.2px rgba(190, 232, 255, .62),
+      8vw 72vh 0 -.3px rgba(255, 236, 190, .50),
+      14vw 87vh 0 0 rgba(170, 224, 255, .58),
+      26vw 94vh 0 0 rgba(255, 228, 180, .50),
+      76vw 88vh 0 -.2px rgba(220, 242, 255, .62),
+      87vw 80vh 0 0 rgba(150, 220, 255, .56),
+      93vw 67vh 0 -.3px rgba(255, 236, 190, .50),
+      71vw 93vh 0 0 rgba(190, 226, 255, .50),
+      95vw 14vh 0 0 rgba(205, 240, 255, .66),
+      88vw 6vh 0 -.4px rgba(255, 236, 190, .68),
+      64vw 8vh 0 -.2px rgba(255, 255, 255, .72),
+      4vw 92vh 0 -.3px rgba(170, 224, 255, .52);
+  }
+  .stars-b {
+    width: 1.5px; height: 1.5px;
+    box-shadow:
+      9vw 28vh 0 -.2px rgba(205, 240, 255, .74),
+      21vw 11vh 0 -.3px rgba(255, 238, 190, .62),
+      31vw 6vh 0 0 rgba(160, 224, 255, .62),
+      5vw 52vh 0 -.3px rgba(255, 255, 255, .56),
+      22vw 77vh 0 0 rgba(160, 224, 255, .5),
+      35vw 89vh 0 -.3px rgba(255, 238, 190, .46),
+      79vw 14vh 0 -.2px rgba(205, 240, 255, .68),
+      73vw 78vh 0 0 rgba(160, 224, 255, .52),
+      91vw 53vh 0 -.2px rgba(255, 228, 180, .52),
+      84vw 94vh 0 -.2px rgba(190, 226, 255, .55),
+      97vw 78vh 0 0 rgba(190, 232, 255, .55),
+      11vw 60vh 0 -.3px rgba(190, 226, 255, .45);
+  }
+  .vignette {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(118% 96% at 50% 42%, rgba(1, 4, 16, 0) 46%, rgba(1, 4, 16, .34) 78%, rgba(1, 3, 12, .66) 100%),
+      linear-gradient(180deg, rgba(2, 5, 16, .22) 0%, rgba(2, 5, 16, 0) 16%, rgba(2, 5, 16, 0) 74%, rgba(2, 5, 16, .40) 100%);
+  }
+
+  /* ---------- 舞台与水纹底图 ---------- */
+  .scene {
+    position: relative; z-index: 2;
+    display: flex; flex-direction: column; align-items: center;
+    width: 100%; pointer-events: none;
+    transition: opacity .45s ease, filter .45s ease;
+  }
+  .stage { position: relative; flex: 0 0 auto; width: var(--stage); height: calc(var(--stage) * 0.5625); }
+  /* 星图背后的幽蓝底光：让水纹与光线像悬在深海里，而不是贴在纯色上 */
+  .stage::before {
+    content: ""; position: absolute; inset: -4% -6%; z-index: 0; pointer-events: none;
+    background: radial-gradient(46% 48% at 47% 50%, rgba(32, 104, 228, .22) 0%, rgba(22, 72, 190, .13) 40%, rgba(14, 42, 134, 0) 76%);
+  }
+  /* 整体水纹线稿：高分辨率透明底 PNG（1468×1342，从 resources 的透明底大图裁切）。
+     位置对应原图水纹外接框 (1216,393)–(2684,1735) 经同一套舞台映射：
+       left = 20.273% · top = 1.688% · width = 59.454% · height = 96.624%。
+     只做深蓝上的低透明青色底纹，不承载任何文字、UI 或圆徽。 */
+  .watermark {
+    position: absolute; left: 20.273%; top: 1.688%; width: 59.454%; height: 96.624%;
+    display: block; max-width: none; z-index: 1; pointer-events: none; -webkit-user-drag: none;
+    opacity: .2;
+    filter: saturate(.95) brightness(1.16) drop-shadow(0 0 3px rgba(48, 176, 255, .28));
+  }
+  /* 全部动画只由脚本的时钟驱动（SVG 星光/光束/水纹提亮都没有正在跑的 CSS animation/transition/will-change，
+     这在 Chromium 里也能避免合成层让 SVG 径向渐变光晕在部分帧里被压暗）。 */
+  /* 六颗全部点亮后的收束（all-lit）：水纹与字幕微微提亮，星图保持全亮直到主界面切入 */
+  .all-lit .watermark {
+    opacity: .36;
+    filter: saturate(1.05) brightness(1.42) drop-shadow(0 0 6px rgba(56, 186, 255, .46));
+  }
+
+  /* ---------- 星图：内联 SVG，viewBox 1000 × 562.5 与舞台同比例 ---------- */
+  .constellation { position: absolute; inset: 0; z-index: 2; display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .constellation text { display: none; } /* 星图内没有任何文字（保留规则只是防误用） */
+
+  /* --- r8 细水光丝：窄而通透的青蓝棱光 + 柔和窄外辉 + 极细白青硬芯（全亮总宽约 8.7px@1918，硬芯≈1.7px） --- */
+  .beam-wire { opacity: 0; pointer-events: none; }
+  .beam.on .beam-wire { opacity: 1; }
+  .wl { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .wl-haze { stroke: #167bff; stroke-width: 7.4; opacity: .08; }    /* 最外窄外辉（8.7px） */
+  .wl-glow { stroke: #19a8ff; stroke-width: 4.5; opacity: .21; }    /* 柔光肩部 */
+  .wl-body { stroke: #2bd3ff; stroke-width: 2.55; opacity: .62; }   /* 青蓝水丝主体 */
+  .wl-soft { stroke: #8ceeff; stroke-width: 1.7; opacity: .66; }    /* 亮青内丝 */
+  .wl-core { stroke: #f4ffff; stroke-width: 1.42; opacity: .86; }   /* 亮白青细硬芯（≈1.7px） */
+
+  /* 沿路径缓慢游动的低对比内流微光：虚线图案由脚本按时钟写 stroke-dashoffset；透明度由脚本做小幅呼吸。 */
+  .flow-layer { fill: none; stroke-linecap: round; }
+  .flow-ripple { stroke: #c4fbff; stroke-width: 2.15; opacity: .24; }
+  .flow-veil { stroke: #5de6ff; stroke-width: 3.3; opacity: .2; }
+  .flow-glint { stroke: #f4feff; stroke-width: 1.5; opacity: .46; }
+
+  /* 行进时只保留一颗小而柔的光珠：没有尾焰、没有大亮头、没有十字长芒。 */
+  .beam-bead { opacity: 0; pointer-events: none; }
+  .beam.active .beam-bead { opacity: 1; }
+
+  /* --- r7 星辉形制 + r8-waterthread-4 星芒点亮：白热核心 r7.4 → 不透明内光 r32 → 青蓝外晕 r106；
+     8 向放射星芒（每向 ray-veil 外纱 + ray-main 主芒 + ray-hot 白热芯）+ 水平 ray-rose 淡粉紫外带。
+     所有部件由脚本按 performance.now 时钟逐帧写 opacity / transform，无 CSS keyframe、无细针芒；
+     星组仍在光束之后绘制，处于上层：线端点落在 auraGrad 的不透明区内，被星体吞没。
+     点亮：光珠抵达命之座位置后才开始——核心/内光 300 ms（0.3 s）内点亮到满，光晕 560 ms 渐满；
+     星芒组从熄灭到完全点亮需 500 ms（0.5 s）：0.5 s 内从 0.06 倍非常小放大到最终大小（scale 0.06→1）并同步渐显（opacity 0→0.92），
+     进度为 easeOutCubic(age/500)；中心星自开场 0 ms 起同样 0.5 s 展开。抵达扩散环按 r7 公式。 --- */
+  .star { pointer-events: none; }
+  .star-dormant, .star-halo, .star-art, .star-rays { opacity: 0; }
+  .star-dormant { opacity: 1; }
+  .burst-1, .burst-2 { opacity: 1; }
+
+  /* 最终点亮态：仅用于错误页/降级时由脚本加上 .lit 后的静态终态（正常动画由脚本逐帧写内联 opacity）。 */
+  .star.lit .star-dormant { opacity: 0; }
+  .star.lit .star-art { opacity: 1; }
+  .star.lit .star-halo { opacity: .96; }
+  .star.lit .star-rays { opacity: .96; }
+
+  /* ---------- 底部状态字幕（极简：「心海，正在醒来……」；不是命之座名字，也不是旧品牌大字） ---------- */
+  .caption {
+    position: relative; z-index: 4;
+    display: flex; align-items: center; justify-content: center;
+    margin-top: clamp(10px, calc(var(--stage) * .017), 19px);
+    pointer-events: none;
+  }
+  .status {
+    font-family: "Kokomi UI", sans-serif; font-weight: 400;
+    font-size: clamp(13px, calc(var(--stage) * .0182), 21px);
+    line-height: 1.5; letter-spacing: .3em; padding-left: .3em;
+    white-space: nowrap; text-align: center;
+    color: rgba(190, 224, 246, .74);
+    text-shadow: 0 0 12px rgba(72, 172, 255, .22);
+    opacity: 1;
+  }
+  .all-lit .status {
+    color: rgba(234, 249, 255, .97);
+    text-shadow: 0 0 14px rgba(96, 208, 255, .56), 0 0 34px rgba(46, 134, 255, .32);
+  }
+  /* ---------- 错误提示：在星图之上，始终可读、可选中、可滚动（沿用旧错误卡片的结构与配色） ---------- */
+  .error-shade {
+    position: fixed; inset: 0; z-index: 10; display: none;
+    background: radial-gradient(90% 80% at 50% 42%, rgba(3, 9, 22, .6) 0%, rgba(2, 7, 18, .89) 68%, rgba(1, 4, 12, .96) 100%);
+  }
+  .error-panel {
+    position: fixed; inset: 0; z-index: 20; display: none;
+    align-items: center; justify-content: center; padding: 24px;
+  }
+  body.error .scene { opacity: .34; filter: saturate(.5) brightness(.78) blur(1.4px); transition: none; -webkit-app-region: no-drag; }
+  body.error .error-shade { display: block; }
+  body.error .error-panel { display: flex; }
+  body.error #wait { display: none; }
+  /* 错误时星图只是被压暗的静态夜景：停掉持续动画，把开销留给错误提示本身 */
+  .err-card {
+    position: relative; width: min(620px, calc(100vw - 48px)); max-height: calc(100vh - 48px);
+    overflow: auto; padding: clamp(20px, 3.2vh, 34px) clamp(22px, 3.4vw, 38px) clamp(20px, 3vh, 30px);
+    border-radius: 20px; color: #DDEBFF; text-align: left;
+    font-family: "Kokomi UI", sans-serif; font-weight: 400;
+    background: linear-gradient(158deg, rgba(17, 43, 74, .97) 0%, rgba(9, 26, 51, .985) 55%, rgba(6, 17, 36, .99) 100%);
+    border: 1px solid rgba(126, 204, 250, .3);
+    box-shadow: 0 28px 80px rgba(0, 0, 0, .58), 0 0 46px rgba(40, 138, 224, .22), inset 0 1px 0 rgba(214, 240, 255, .1);
+    -webkit-app-region: no-drag;
+    animation: card-in .45s cubic-bezier(.2, .75, .3, 1) both;
+  }
+  @keyframes card-in { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
+  .err-head { display: flex; align-items: center; gap: 16px; }
+  .err-logo {
+    width: 54px; height: 54px; border-radius: 13px; flex: 0 0 auto; -webkit-user-drag: none;
+    box-shadow: 0 0 22px rgba(70, 178, 240, .32), 0 4px 14px rgba(0, 0, 0, .4);
+  }
+  .err-meta { min-width: 0; }
+  .err-kicker { font-family: "Kokomi UI", sans-serif; font-size: 11.5px; letter-spacing: .22em; color: rgba(247, 225, 172, .85); margin-bottom: 4px; white-space: nowrap; }
+  .err-title { margin: 0; font-family: "Kokomi UI", sans-serif; font-size: clamp(20px, 2.6vw, 25px); line-height: 1.3; font-weight: 500; color: #F2FAFF; letter-spacing: .04em; }
+  .err-detail {
+    margin-top: 18px; padding: 14px 16px; border-radius: 12px;
+    background: rgba(2, 9, 21, .62); border: 1px solid rgba(126, 180, 232, .2);
+    color: #D8E8FA;
+    font-family: "Kokomi UI", sans-serif; font-weight: 400;
+    font-size: 14.5px; line-height: 1.72; text-align: left;
+    white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;
+    max-height: 40vh; overflow: auto;
+    -webkit-user-select: text; user-select: text; -webkit-app-region: no-drag; cursor: text;
+  }
+  .err-detail:empty { display: none; }
+  .err-hint { margin: 16px 0 0; font-family: "Kokomi UI", sans-serif; font-size: 13px; line-height: 1.75; color: rgba(168, 198, 224, .82); letter-spacing: .02em; }
+  .err-card::-webkit-scrollbar, .err-detail::-webkit-scrollbar { width: 8px; height: 8px; }
+  .err-card::-webkit-scrollbar-thumb, .err-detail::-webkit-scrollbar-thumb { background: rgba(126, 190, 235, .3); border-radius: 8px; }
+  .err-card::-webkit-scrollbar-track, .err-detail::-webkit-scrollbar-track { background: transparent; }
+
+  /* ---------- prefers-reduced-motion：时钟与总时长完全不变（仍 10.7 s、各段仍 2.0 s），
+       只去掉背景闪烁、水纹漂移、光晕呼吸、爆发光圈和尾焰；星点到达即亮、光束头部仍按直线推进。 ---------- */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .stars { opacity: .36 !important; }
+    .star-burst { display: none !important; }
+    .beam-hot { display: none !important; }
+  }
+
+/* ===== Kokomi 嵌入模式：主程序 React 星轨（play）/ 安装卸载引导器（guide=1）共用同一份 r8 渲染 ===== */
+html.embed, html.embed body { width: 100%; height: 100%; overflow: hidden; }
+html.embed .error-shade, html.embed .error-panel { display: none !important; }
+html.embed-guide, html.embed-guide body { background: transparent !important; background-image: none !important; background-color: transparent !important; }
+html.embed-guide .sky { display: none !important; }
+html.embed-guide .caption { display: none !important; }
+html.embed-guide .scene { background: transparent !important; background-image: none !important; background-color: transparent !important; }
+</style>
+</head>
+<body>
+  <!-- 夜空层（纯 CSS 星尘） -->
+  <div class="sky" aria-hidden="true">
+    <div class="stars-static"></div>
+    <div class="stars stars-a"></div>
+    <div class="stars stars-b"></div>
+    <div class="vignette"></div>
+  </div>
+
+  <main class="scene" aria-label="心海 Kokomi 启动画面：星光依次点亮">
+    <div class="stage">
+      <!-- 低透明整体水纹底图（透明底高分辨率线稿，无游戏 UI / 文字 / 圆徽） -->
+      <img class="watermark" src="art/splash/constellation-watermark.png" alt="" draggable="false">
+
+      <!-- 星图：坐标全部在 1000×562.5 舞台上。先画光束的底，再画六颗星，最后是行进中的头部（同在这些层里，靠 z 顺序）。 -->
+      <svg class="constellation" viewBox="0 0 1000 562.5" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+        <defs>
+        <!-- r7 星辉渐变（r8-waterthread-4 保留 r7 星芒形制，仅把星芒点亮改为 0.5s 从非常小放大到最终大小并渐显）：白热核心 → 冰青内光 → 青蓝外晕。auraGrad 在半径约一半以内保持近乎不透明，用来吞没线头。 -->
+          <radialGradient id="haloWide">
+            <stop offset="0" stop-color="#f2feff" stop-opacity=".98"/>
+            <stop offset=".07" stop-color="#c8f9ff" stop-opacity=".88"/>
+            <stop offset=".16" stop-color="#7ee9ff" stop-opacity=".64"/>
+            <stop offset=".3" stop-color="#3ecbff" stop-opacity=".42"/>
+            <stop offset=".48" stop-color="#2097ff" stop-opacity=".23"/>
+            <stop offset=".68" stop-color="#176cff" stop-opacity=".09"/>
+            <stop offset=".86" stop-color="#1556ff" stop-opacity=".025"/>
+            <stop offset="1" stop-color="#144dff" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="auraGrad">
+            <stop offset="0" stop-color="#ffffff" stop-opacity="1"/>
+            <stop offset=".2" stop-color="#f4ffff" stop-opacity="1"/>
+            <stop offset=".34" stop-color="#c2f8ff" stop-opacity="1"/>
+            <stop offset=".5" stop-color="#6ee6ff" stop-opacity=".96"/>
+            <stop offset=".64" stop-color="#35d0ff" stop-opacity=".64"/>
+            <stop offset=".8" stop-color="#1eaeff" stop-opacity=".26"/>
+            <stop offset=".92" stop-color="#1b8cff" stop-opacity=".07"/>
+            <stop offset="1" stop-color="#1878ff" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="dormantGrad">
+            <stop offset="0" stop-color="#bfe2ff" stop-opacity=".58"/>
+            <stop offset=".45" stop-color="#6caeff" stop-opacity=".24"/>
+            <stop offset="1" stop-color="#4b8dff" stop-opacity="0"/>
+          </radialGradient>
+
+          <!-- r7 星芒渐变（8 向椭圆芒）：rayVeil=宽柔外纱；rayBeam=主芒（中心白→冰青）；rayCore=白热细芯；rayRose=淡粉紫水平外带。 -->
+          <radialGradient id="rayVeil">
+            <stop offset="0" stop-color="#a8f4ff" stop-opacity=".76"/>
+            <stop offset=".22" stop-color="#70e6ff" stop-opacity=".48"/>
+            <stop offset=".5" stop-color="#34c4ff" stop-opacity=".22"/>
+            <stop offset=".78" stop-color="#2299ff" stop-opacity=".07"/>
+            <stop offset="1" stop-color="#1d84ff" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="rayBeam">
+            <stop offset="0" stop-color="#ffffff" stop-opacity="1"/>
+            <stop offset=".14" stop-color="#f4ffff" stop-opacity=".98"/>
+            <stop offset=".32" stop-color="#c2f8ff" stop-opacity=".86"/>
+            <stop offset=".52" stop-color="#7ae8ff" stop-opacity=".54"/>
+            <stop offset=".74" stop-color="#46cfff" stop-opacity=".21"/>
+            <stop offset=".9" stop-color="#2bb4ff" stop-opacity=".055"/>
+            <stop offset="1" stop-color="#22a8ff" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="rayCore">
+            <stop offset="0" stop-color="#ffffff" stop-opacity="1"/>
+            <stop offset=".28" stop-color="#ffffff" stop-opacity=".99"/>
+            <stop offset=".56" stop-color="#e4fdff" stop-opacity=".74"/>
+            <stop offset=".8" stop-color="#a8f4ff" stop-opacity=".27"/>
+            <stop offset="1" stop-color="#8feeff" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="rayRose">
+            <stop offset="0" stop-color="#fff4ff" stop-opacity=".84"/>
+            <stop offset=".36" stop-color="#ead8ff" stop-opacity=".44"/>
+            <stop offset=".7" stop-color="#a79bff" stop-opacity=".13"/>
+            <stop offset="1" stop-color="#8378ff" stop-opacity="0"/>
+          </radialGradient>
+
+          <!-- r8 行进光珠：小而柔的冰蓝光晕 + 青白核（光晕 r=12.5，核 r=4.6，白心 r=1.9；没有尾焰和大十字）。 -->
+          <radialGradient id="beadHalo">
+            <stop offset="0" stop-color="#ffffff" stop-opacity=".98"/>
+            <stop offset=".14" stop-color="#d8fcff" stop-opacity=".88"/>
+            <stop offset=".34" stop-color="#6fe8ff" stop-opacity=".55"/>
+            <stop offset=".62" stop-color="#24b9ff" stop-opacity=".2"/>
+            <stop offset=".84" stop-color="#168cff" stop-opacity=".045"/>
+            <stop offset="1" stop-color="#1478ff" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="beadCore">
+            <stop offset="0" stop-color="#ffffff" stop-opacity="1"/>
+            <stop offset=".42" stop-color="#f0ffff" stop-opacity=".98"/>
+            <stop offset=".78" stop-color="#80ecff" stop-opacity=".55"/>
+            <stop offset="1" stop-color="#49d9ff" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+
+        <!-- ============ r8 水光丝：5 段主路径。路径与顺序不变：中心→内左→顶部→右中→底部→最左；每段端点沿线段内缩到两端星体不透明内光之内。 ============ -->
+        <g class="beams">
+          <!-- 第 0 段：中心 → 内左（400 ms 出发，1900 ms 抵达，行进 1500 ms）；两端让空 13.73 / 12.94 单位。丝的多层 path 与内流微光在启动时由脚本创建。 -->
+          <g class="beam" data-beam="0" data-from="center" data-to="innerLeft" data-clear-from="13.73" data-clear-to="12.94" data-x1="522.308" data-y1="292.417" data-x2="350.588" data-y2="230.937">
+            <g class="beam-wire" clip-path="url(#beamClip-0)"></g>
+            <g class="beam-bead" transform="translate(522.308 292.417)">
+              <circle r="12.5" fill="url(#beadHalo)"/>
+              <circle r="4.6" fill="url(#beadCore)"/>
+              <circle r="1.9" fill="#ffffff"/>
+            </g>
+          </g>
+          <!-- 第 1 段：内左 → 顶部（1900 ms 出发，3800 ms 抵达）；两端让空 12.94 / 15.05 单位。丝的多层 path 与内流微光在启动时由脚本创建。 -->
+          <g class="beam" data-beam="1" data-from="innerLeft" data-to="top" data-clear-from="12.94" data-clear-to="15.05" data-x1="346.368" data-y1="216.375" data-x2="476.159" data-y2="50.113">
+            <g class="beam-wire" clip-path="url(#beamClip-1)"></g>
+            <g class="beam-bead" transform="translate(346.368 216.375)">
+              <circle r="12.5" fill="url(#beadHalo)"/>
+              <circle r="4.6" fill="url(#beadCore)"/>
+              <circle r="1.9" fill="#ffffff"/>
+            </g>
+          </g>
+          <!-- 第 2 段：顶部 → 右中（3800 ms 出发，5700 ms 抵达）；两端让空 15.05 / 13.99 单位。丝的多层 path 与内流微光在启动时由脚本创建。 -->
+          <g class="beam" data-beam="2" data-from="top" data-to="right" data-clear-from="15.05" data-clear-to="13.99" data-x1="494.522" data-y1="50.236" data-x2="682.7" data-y2="298.053">
+            <g class="beam-wire" clip-path="url(#beamClip-2)"></g>
+            <g class="beam-bead" transform="translate(494.522 50.236)">
+              <circle r="12.5" fill="url(#beadHalo)"/>
+              <circle r="4.6" fill="url(#beadCore)"/>
+              <circle r="1.9" fill="#ffffff"/>
+            </g>
+          </g>
+          <!-- 第 3 段：右中 → 底部（5700 ms 出发，7600 ms 抵达）；两端让空 13.99 / 13.46 单位。丝的多层 path 与内流微光在启动时由脚本创建。 -->
+          <g class="beam" data-beam="3" data-from="right" data-to="bottom" data-clear-from="13.99" data-clear-to="13.46" data-x1="680.861" data-y1="318.663" data-x2="495.329" data-y2="489.221">
+            <g class="beam-wire" clip-path="url(#beamClip-3)"></g>
+            <g class="beam-bead" transform="translate(680.861 318.663)">
+              <circle r="12.5" fill="url(#beadHalo)"/>
+              <circle r="4.6" fill="url(#beadCore)"/>
+              <circle r="1.9" fill="#ffffff"/>
+            </g>
+          </g>
+          <!-- 第 4 段：底部 → 最左（7600 ms 出发，9500 ms 抵达）；两端让空 13.46 / 14.26 单位。丝的多层 path 与内流微光在启动时由脚本创建。 -->
+          <g class="beam" data-beam="4" data-from="bottom" data-to="leftmost" data-clear-from="13.46" data-clear-to="14.26" data-x1="474.734" data-y1="490.146" data-x2="228.631" data-y2="301.665">
+            <g class="beam-wire" clip-path="url(#beamClip-4)"></g>
+            <g class="beam-bead" transform="translate(474.734 490.146)">
+              <circle r="12.5" fill="url(#beadHalo)"/>
+              <circle r="4.6" fill="url(#beadCore)"/>
+              <circle r="1.9" fill="#ffffff"/>
+            </g>
+          </g>
+        </g>
+
+        <!-- ============ 六颗 r7 星辉（data-order 即点亮顺序 0..5；8 向星芒、白热核；核心/内光抵达后 0.3s 内点亮，星芒自熄灭到完全点亮需 0.5s：0.5s 内由非常小放大到最终大小并渐显；无圆徽/图标/名字/细针芒）。星组在全部水光丝之后绘制，处于上层。r8-waterthread-4：星体/星芒形制保持 r7；水光丝保留 r8 细丝，且全图只有五条主丝。 ============ -->
+        <g class="star-set">
+          <!-- 0 · 中心（开场 0–400 ms 渐亮；400 ms 第一束光从这里射出）；星体尺寸：白核 r=7.4、内光 r=32、外晕 r=106；纵向主芒半长 78（底部星收短以避开字幕、顶部星在上方留白内伸展）。 -->
+          <g class="star star--center" data-star="center" data-order="0" transform="translate(535.235 297.045) scale(1.04)">
+            <circle class="star-halo" r="106" fill="url(#haloWide)"/>
+            <g class="star-art">
+              <g class="star-rays">
+                <g class="ray-veil">
+                  <ellipse rx="112" ry="14" fill="url(#rayVeil)"/>
+                  <g transform="rotate(90)"><ellipse rx="88" ry="12" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(45)"><ellipse rx="82" ry="8.6" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(-45)"><ellipse rx="82" ry="8.6" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(22.5)"><ellipse rx="68" ry="6.2" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(-22.5)"><ellipse rx="68" ry="6.2" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(67.5)"><ellipse rx="62" ry="5.2" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(-67.5)"><ellipse rx="62" ry="5.2" fill="url(#rayVeil)"/></g>
+                </g>
+                <ellipse class="ray-rose" rx="112" ry="3.4" fill="url(#rayRose)" opacity=".6"/>
+                <g class="ray-main">
+                  <ellipse rx="90" ry="5.6" fill="url(#rayBeam)"/>
+                  <g transform="rotate(90)"><ellipse rx="78" ry="5" fill="url(#rayBeam)"/></g>
+                  <g transform="rotate(45)"><ellipse rx="58" ry="4" fill="url(#rayBeam)" opacity=".92"/></g>
+                  <g transform="rotate(-45)"><ellipse rx="58" ry="4" fill="url(#rayBeam)" opacity=".92"/></g>
+                  <g transform="rotate(22.5)"><ellipse rx="51" ry="3.2" fill="url(#rayBeam)" opacity=".82"/></g>
+                  <g transform="rotate(-22.5)"><ellipse rx="51" ry="3.2" fill="url(#rayBeam)" opacity=".82"/></g>
+                  <g transform="rotate(67.5)"><ellipse rx="43" ry="2.7" fill="url(#rayBeam)" opacity=".76"/></g>
+                  <g transform="rotate(-67.5)"><ellipse rx="43" ry="2.7" fill="url(#rayBeam)" opacity=".76"/></g>
+                </g>
+                <g class="ray-hot">
+                  <ellipse rx="76" ry="1.95" fill="url(#rayCore)"/>
+                  <g transform="rotate(90)"><ellipse rx="67" ry="1.7" fill="url(#rayCore)"/></g>
+                  <g transform="rotate(45)"><ellipse rx="45" ry="1.3" fill="url(#rayCore)" opacity=".9"/></g>
+                  <g transform="rotate(-45)"><ellipse rx="45" ry="1.3" fill="url(#rayCore)" opacity=".9"/></g>
+                  <g transform="rotate(22.5)"><ellipse rx="39" ry="1.02" fill="url(#rayCore)" opacity=".76"/></g>
+                  <g transform="rotate(-22.5)"><ellipse rx="39" ry="1.02" fill="url(#rayCore)" opacity=".76"/></g>
+                  <g transform="rotate(67.5)"><ellipse rx="32" ry=".9" fill="url(#rayCore)" opacity=".68"/></g>
+                  <g transform="rotate(-67.5)"><ellipse rx="32" ry=".9" fill="url(#rayCore)" opacity=".68"/></g>
+                </g>
+              </g>
+              <circle class="star-aura" r="32" fill="url(#auraGrad)"/>
+              <circle class="star-core" r="7.4" fill="#ffffff"/>
+              <g class="star-burst">
+                <g class="burst-1"><circle r="11" fill="none" stroke="#d4fcff" stroke-width="1.35" opacity="0"/></g>
+                <g class="burst-2"><circle r="12" fill="none" stroke="#69e4ff" stroke-width=".9" opacity="0"/></g>
+              </g>
+            </g>
+            <g class="star-dormant">
+              <circle r="11" fill="url(#dormantGrad)"/>
+              <circle r="2.6" fill="#b6e1ff" opacity=".82"/>
+            </g>
+          </g>
+
+          <!-- 1 · 内左（1900 ms 第 1 段抵达时开始点亮，0.5s 后完全点亮）；星体尺寸：白核 r=7.4、内光 r=32、外晕 r=106；纵向主芒半长 68（底部星收短以避开字幕、顶部星在上方留白内伸展）。 -->
+          <g class="star" data-star="innerLeft" data-order="1" transform="translate(338.405 226.575) scale(0.98)">
+            <circle class="star-halo" r="106" fill="url(#haloWide)"/>
+            <g class="star-art">
+              <g class="star-rays">
+                <g class="ray-veil">
+                  <ellipse rx="112" ry="14" fill="url(#rayVeil)"/>
+                  <g transform="rotate(90)"><ellipse rx="78" ry="12" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(45)"><ellipse rx="82" ry="8.6" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(-45)"><ellipse rx="82" ry="8.6" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(22.5)"><ellipse rx="68" ry="6.2" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(-22.5)"><ellipse rx="68" ry="6.2" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(67.5)"><ellipse rx="62" ry="5.2" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(-67.5)"><ellipse rx="62" ry="5.2" fill="url(#rayVeil)"/></g>
+                </g>
+                <ellipse class="ray-rose" rx="112" ry="3.4" fill="url(#rayRose)" opacity=".6"/>
+                <g class="ray-main">
+                  <ellipse rx="90" ry="5.6" fill="url(#rayBeam)"/>
+                  <g transform="rotate(90)"><ellipse rx="68" ry="5" fill="url(#rayBeam)"/></g>
+                  <g transform="rotate(45)"><ellipse rx="58" ry="4" fill="url(#rayBeam)" opacity=".92"/></g>
+                  <g transform="rotate(-45)"><ellipse rx="58" ry="4" fill="url(#rayBeam)" opacity=".92"/></g>
+                  <g transform="rotate(22.5)"><ellipse rx="51" ry="3.2" fill="url(#rayBeam)" opacity=".82"/></g>
+                  <g transform="rotate(-22.5)"><ellipse rx="51" ry="3.2" fill="url(#rayBeam)" opacity=".82"/></g>
+                  <g transform="rotate(67.5)"><ellipse rx="43" ry="2.7" fill="url(#rayBeam)" opacity=".76"/></g>
+                  <g transform="rotate(-67.5)"><ellipse rx="43" ry="2.7" fill="url(#rayBeam)" opacity=".76"/></g>
+                </g>
+                <g class="ray-hot">
+                  <ellipse rx="76" ry="1.95" fill="url(#rayCore)"/>
+                  <g transform="rotate(90)"><ellipse rx="58" ry="1.7" fill="url(#rayCore)"/></g>
+                  <g transform="rotate(45)"><ellipse rx="45" ry="1.3" fill="url(#rayCore)" opacity=".9"/></g>
+                  <g transform="rotate(-45)"><ellipse rx="45" ry="1.3" fill="url(#rayCore)" opacity=".9"/></g>
+                  <g transform="rotate(22.5)"><ellipse rx="39" ry="1.02" fill="url(#rayCore)" opacity=".76"/></g>
+                  <g transform="rotate(-22.5)"><ellipse rx="39" ry="1.02" fill="url(#rayCore)" opacity=".76"/></g>
+                  <g transform="rotate(67.5)"><ellipse rx="32" ry=".9" fill="url(#rayCore)" opacity=".68"/></g>
+                  <g transform="rotate(-67.5)"><ellipse rx="32" ry=".9" fill="url(#rayCore)" opacity=".68"/></g>
+                </g>
+              </g>
+              <circle class="star-aura" r="32" fill="url(#auraGrad)"/>
+              <circle class="star-core" r="7.4" fill="#ffffff"/>
+              <g class="star-burst">
+                <g class="burst-1"><circle r="11" fill="none" stroke="#d4fcff" stroke-width="1.35" opacity="0"/></g>
+                <g class="burst-2"><circle r="12" fill="none" stroke="#69e4ff" stroke-width=".9" opacity="0"/></g>
+              </g>
+            </g>
+            <g class="star-dormant">
+              <circle r="11" fill="url(#dormantGrad)"/>
+              <circle r="2.6" fill="#b6e1ff" opacity=".82"/>
+            </g>
+          </g>
+
+          <!-- 2 · 顶部（3800 ms 第 2 段抵达时开始点亮，0.5s 后完全点亮）；星体尺寸：白核 r=7.4、内光 r=32、外晕 r=106；纵向主芒半长 88（底部星收短以避开字幕、顶部星在上方留白内伸展）。 -->
+          <g class="star" data-star="top" data-order="2" transform="translate(485.42 38.25) scale(1.14)">
+            <circle class="star-halo" r="106" fill="url(#haloWide)"/>
+            <g class="star-art">
+              <g class="star-rays">
+                <g class="ray-veil">
+                  <ellipse rx="112" ry="14" fill="url(#rayVeil)"/>
+                  <g transform="rotate(90)"><ellipse rx="98" ry="12" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(45)"><ellipse rx="82" ry="8.6" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(-45)"><ellipse rx="82" ry="8.6" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(22.5)"><ellipse rx="68" ry="6.2" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(-22.5)"><ellipse rx="68" ry="6.2" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(67.5)"><ellipse rx="62" ry="5.2" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(-67.5)"><ellipse rx="62" ry="5.2" fill="url(#rayVeil)"/></g>
+                </g>
+                <ellipse class="ray-rose" rx="112" ry="3.4" fill="url(#rayRose)" opacity=".6"/>
+                <g class="ray-main">
+                  <ellipse rx="90" ry="5.6" fill="url(#rayBeam)"/>
+                  <g transform="rotate(90)"><ellipse rx="88" ry="5" fill="url(#rayBeam)"/></g>
+                  <g transform="rotate(45)"><ellipse rx="58" ry="4" fill="url(#rayBeam)" opacity=".92"/></g>
+                  <g transform="rotate(-45)"><ellipse rx="58" ry="4" fill="url(#rayBeam)" opacity=".92"/></g>
+                  <g transform="rotate(22.5)"><ellipse rx="51" ry="3.2" fill="url(#rayBeam)" opacity=".82"/></g>
+                  <g transform="rotate(-22.5)"><ellipse rx="51" ry="3.2" fill="url(#rayBeam)" opacity=".82"/></g>
+                  <g transform="rotate(67.5)"><ellipse rx="43" ry="2.7" fill="url(#rayBeam)" opacity=".76"/></g>
+                  <g transform="rotate(-67.5)"><ellipse rx="43" ry="2.7" fill="url(#rayBeam)" opacity=".76"/></g>
+                </g>
+                <g class="ray-hot">
+                  <ellipse rx="76" ry="1.95" fill="url(#rayCore)"/>
+                  <g transform="rotate(90)"><ellipse rx="76" ry="1.7" fill="url(#rayCore)"/></g>
+                  <g transform="rotate(45)"><ellipse rx="45" ry="1.3" fill="url(#rayCore)" opacity=".9"/></g>
+                  <g transform="rotate(-45)"><ellipse rx="45" ry="1.3" fill="url(#rayCore)" opacity=".9"/></g>
+                  <g transform="rotate(22.5)"><ellipse rx="39" ry="1.02" fill="url(#rayCore)" opacity=".76"/></g>
+                  <g transform="rotate(-22.5)"><ellipse rx="39" ry="1.02" fill="url(#rayCore)" opacity=".76"/></g>
+                  <g transform="rotate(67.5)"><ellipse rx="32" ry=".9" fill="url(#rayCore)" opacity=".68"/></g>
+                  <g transform="rotate(-67.5)"><ellipse rx="32" ry=".9" fill="url(#rayCore)" opacity=".68"/></g>
+                </g>
+              </g>
+              <circle class="star-aura" r="32" fill="url(#auraGrad)"/>
+              <circle class="star-core" r="7.4" fill="#ffffff"/>
+              <g class="star-burst">
+                <g class="burst-1"><circle r="11" fill="none" stroke="#d4fcff" stroke-width="1.35" opacity="0"/></g>
+                <g class="burst-2"><circle r="12" fill="none" stroke="#69e4ff" stroke-width=".9" opacity="0"/></g>
+              </g>
+            </g>
+            <g class="star-dormant">
+              <circle r="11" fill="url(#dormantGrad)"/>
+              <circle r="2.6" fill="#b6e1ff" opacity=".82"/>
+            </g>
+          </g>
+
+          <!-- 3 · 右中（5700 ms 第 3 段抵达时开始点亮，0.5s 后完全点亮）；星体尺寸：白核 r=7.4、内光 r=32、外晕 r=106；纵向主芒半长 68（底部星收短以避开字幕、顶部星在上方留白内伸展）。 -->
+          <g class="star" data-star="right" data-order="3" transform="translate(691.16 309.195) scale(1.06)">
+            <circle class="star-halo" r="106" fill="url(#haloWide)"/>
+            <g class="star-art">
+              <g class="star-rays">
+                <g class="ray-veil">
+                  <ellipse rx="112" ry="14" fill="url(#rayVeil)"/>
+                  <g transform="rotate(90)"><ellipse rx="78" ry="12" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(45)"><ellipse rx="82" ry="8.6" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(-45)"><ellipse rx="82" ry="8.6" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(22.5)"><ellipse rx="68" ry="6.2" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(-22.5)"><ellipse rx="68" ry="6.2" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(67.5)"><ellipse rx="62" ry="5.2" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(-67.5)"><ellipse rx="62" ry="5.2" fill="url(#rayVeil)"/></g>
+                </g>
+                <ellipse class="ray-rose" rx="112" ry="3.4" fill="url(#rayRose)" opacity=".6"/>
+                <g class="ray-main">
+                  <ellipse rx="90" ry="5.6" fill="url(#rayBeam)"/>
+                  <g transform="rotate(90)"><ellipse rx="68" ry="5" fill="url(#rayBeam)"/></g>
+                  <g transform="rotate(45)"><ellipse rx="58" ry="4" fill="url(#rayBeam)" opacity=".92"/></g>
+                  <g transform="rotate(-45)"><ellipse rx="58" ry="4" fill="url(#rayBeam)" opacity=".92"/></g>
+                  <g transform="rotate(22.5)"><ellipse rx="51" ry="3.2" fill="url(#rayBeam)" opacity=".82"/></g>
+                  <g transform="rotate(-22.5)"><ellipse rx="51" ry="3.2" fill="url(#rayBeam)" opacity=".82"/></g>
+                  <g transform="rotate(67.5)"><ellipse rx="43" ry="2.7" fill="url(#rayBeam)" opacity=".76"/></g>
+                  <g transform="rotate(-67.5)"><ellipse rx="43" ry="2.7" fill="url(#rayBeam)" opacity=".76"/></g>
+                </g>
+                <g class="ray-hot">
+                  <ellipse rx="76" ry="1.95" fill="url(#rayCore)"/>
+                  <g transform="rotate(90)"><ellipse rx="58" ry="1.7" fill="url(#rayCore)"/></g>
+                  <g transform="rotate(45)"><ellipse rx="45" ry="1.3" fill="url(#rayCore)" opacity=".9"/></g>
+                  <g transform="rotate(-45)"><ellipse rx="45" ry="1.3" fill="url(#rayCore)" opacity=".9"/></g>
+                  <g transform="rotate(22.5)"><ellipse rx="39" ry="1.02" fill="url(#rayCore)" opacity=".76"/></g>
+                  <g transform="rotate(-22.5)"><ellipse rx="39" ry="1.02" fill="url(#rayCore)" opacity=".76"/></g>
+                  <g transform="rotate(67.5)"><ellipse rx="32" ry=".9" fill="url(#rayCore)" opacity=".68"/></g>
+                  <g transform="rotate(-67.5)"><ellipse rx="32" ry=".9" fill="url(#rayCore)" opacity=".68"/></g>
+                </g>
+              </g>
+              <circle class="star-aura" r="32" fill="url(#auraGrad)"/>
+              <circle class="star-core" r="7.4" fill="#ffffff"/>
+              <g class="star-burst">
+                <g class="burst-1"><circle r="11" fill="none" stroke="#d4fcff" stroke-width="1.35" opacity="0"/></g>
+                <g class="burst-2"><circle r="12" fill="none" stroke="#69e4ff" stroke-width=".9" opacity="0"/></g>
+              </g>
+            </g>
+            <g class="star-dormant">
+              <circle r="11" fill="url(#dormantGrad)"/>
+              <circle r="2.6" fill="#b6e1ff" opacity=".82"/>
+            </g>
+          </g>
+
+          <!-- 4 · 底部（7600 ms 第 4 段抵达时开始点亮，0.5s 后完全点亮）；星体尺寸：白核 r=7.4、内光 r=32、外晕 r=106；纵向主芒半长 54（底部星收短以避开字幕、顶部星在上方留白内伸展）。 -->
+          <g class="star" data-star="bottom" data-order="4" transform="translate(485.42 498.33) scale(1.02)">
+            <circle class="star-halo" r="106" fill="url(#haloWide)"/>
+            <g class="star-art">
+              <g class="star-rays">
+                <g class="ray-veil">
+                  <ellipse rx="112" ry="14" fill="url(#rayVeil)"/>
+                  <g transform="rotate(90)"><ellipse rx="64" ry="12" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(45)"><ellipse rx="82" ry="8.6" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(-45)"><ellipse rx="82" ry="8.6" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(22.5)"><ellipse rx="68" ry="6.2" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(-22.5)"><ellipse rx="68" ry="6.2" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(67.5)"><ellipse rx="62" ry="5.2" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(-67.5)"><ellipse rx="62" ry="5.2" fill="url(#rayVeil)"/></g>
+                </g>
+                <ellipse class="ray-rose" rx="112" ry="3.4" fill="url(#rayRose)" opacity=".6"/>
+                <g class="ray-main">
+                  <ellipse rx="90" ry="5.6" fill="url(#rayBeam)"/>
+                  <g transform="rotate(90)"><ellipse rx="54" ry="5" fill="url(#rayBeam)"/></g>
+                  <g transform="rotate(45)"><ellipse rx="58" ry="4" fill="url(#rayBeam)" opacity=".92"/></g>
+                  <g transform="rotate(-45)"><ellipse rx="58" ry="4" fill="url(#rayBeam)" opacity=".92"/></g>
+                  <g transform="rotate(22.5)"><ellipse rx="51" ry="3.2" fill="url(#rayBeam)" opacity=".82"/></g>
+                  <g transform="rotate(-22.5)"><ellipse rx="51" ry="3.2" fill="url(#rayBeam)" opacity=".82"/></g>
+                  <g transform="rotate(67.5)"><ellipse rx="43" ry="2.7" fill="url(#rayBeam)" opacity=".76"/></g>
+                  <g transform="rotate(-67.5)"><ellipse rx="43" ry="2.7" fill="url(#rayBeam)" opacity=".76"/></g>
+                </g>
+                <g class="ray-hot">
+                  <ellipse rx="76" ry="1.95" fill="url(#rayCore)"/>
+                  <g transform="rotate(90)"><ellipse rx="46" ry="1.7" fill="url(#rayCore)"/></g>
+                  <g transform="rotate(45)"><ellipse rx="45" ry="1.3" fill="url(#rayCore)" opacity=".9"/></g>
+                  <g transform="rotate(-45)"><ellipse rx="45" ry="1.3" fill="url(#rayCore)" opacity=".9"/></g>
+                  <g transform="rotate(22.5)"><ellipse rx="39" ry="1.02" fill="url(#rayCore)" opacity=".76"/></g>
+                  <g transform="rotate(-22.5)"><ellipse rx="39" ry="1.02" fill="url(#rayCore)" opacity=".76"/></g>
+                  <g transform="rotate(67.5)"><ellipse rx="32" ry=".9" fill="url(#rayCore)" opacity=".68"/></g>
+                  <g transform="rotate(-67.5)"><ellipse rx="32" ry=".9" fill="url(#rayCore)" opacity=".68"/></g>
+                </g>
+              </g>
+              <circle class="star-aura" r="32" fill="url(#auraGrad)"/>
+              <circle class="star-core" r="7.4" fill="#ffffff"/>
+              <g class="star-burst">
+                <g class="burst-1"><circle r="11" fill="none" stroke="#d4fcff" stroke-width="1.35" opacity="0"/></g>
+                <g class="burst-2"><circle r="12" fill="none" stroke="#69e4ff" stroke-width=".9" opacity="0"/></g>
+              </g>
+            </g>
+            <g class="star-dormant">
+              <circle r="11" fill="url(#dormantGrad)"/>
+              <circle r="2.6" fill="#b6e1ff" opacity=".82"/>
+            </g>
+          </g>
+
+          <!-- 5 · 最左（9500 ms 第 5 段抵达时开始点亮；10000 ms 整星 0.5s 绽放完成，六颗全亮进入收束）；星体尺寸：白核 r=7.4、内光 r=32、外晕 r=106；纵向主芒半长 72（底部星收短以避开字幕、顶部星在上方留白内伸展）。 -->
+          <g class="star" data-star="leftmost" data-order="5" transform="translate(217.31 292.995) scale(1.08)">
+            <circle class="star-halo" r="106" fill="url(#haloWide)"/>
+            <g class="star-art">
+              <g class="star-rays">
+                <g class="ray-veil">
+                  <ellipse rx="112" ry="14" fill="url(#rayVeil)"/>
+                  <g transform="rotate(90)"><ellipse rx="82" ry="12" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(45)"><ellipse rx="82" ry="8.6" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(-45)"><ellipse rx="82" ry="8.6" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(22.5)"><ellipse rx="68" ry="6.2" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(-22.5)"><ellipse rx="68" ry="6.2" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(67.5)"><ellipse rx="62" ry="5.2" fill="url(#rayVeil)"/></g>
+                  <g transform="rotate(-67.5)"><ellipse rx="62" ry="5.2" fill="url(#rayVeil)"/></g>
+                </g>
+                <ellipse class="ray-rose" rx="112" ry="3.4" fill="url(#rayRose)" opacity=".6"/>
+                <g class="ray-main">
+                  <ellipse rx="90" ry="5.6" fill="url(#rayBeam)"/>
+                  <g transform="rotate(90)"><ellipse rx="72" ry="5" fill="url(#rayBeam)"/></g>
+                  <g transform="rotate(45)"><ellipse rx="58" ry="4" fill="url(#rayBeam)" opacity=".92"/></g>
+                  <g transform="rotate(-45)"><ellipse rx="58" ry="4" fill="url(#rayBeam)" opacity=".92"/></g>
+                  <g transform="rotate(22.5)"><ellipse rx="51" ry="3.2" fill="url(#rayBeam)" opacity=".82"/></g>
+                  <g transform="rotate(-22.5)"><ellipse rx="51" ry="3.2" fill="url(#rayBeam)" opacity=".82"/></g>
+                  <g transform="rotate(67.5)"><ellipse rx="43" ry="2.7" fill="url(#rayBeam)" opacity=".76"/></g>
+                  <g transform="rotate(-67.5)"><ellipse rx="43" ry="2.7" fill="url(#rayBeam)" opacity=".76"/></g>
+                </g>
+                <g class="ray-hot">
+                  <ellipse rx="76" ry="1.95" fill="url(#rayCore)"/>
+                  <g transform="rotate(90)"><ellipse rx="62" ry="1.7" fill="url(#rayCore)"/></g>
+                  <g transform="rotate(45)"><ellipse rx="45" ry="1.3" fill="url(#rayCore)" opacity=".9"/></g>
+                  <g transform="rotate(-45)"><ellipse rx="45" ry="1.3" fill="url(#rayCore)" opacity=".9"/></g>
+                  <g transform="rotate(22.5)"><ellipse rx="39" ry="1.02" fill="url(#rayCore)" opacity=".76"/></g>
+                  <g transform="rotate(-22.5)"><ellipse rx="39" ry="1.02" fill="url(#rayCore)" opacity=".76"/></g>
+                  <g transform="rotate(67.5)"><ellipse rx="32" ry=".9" fill="url(#rayCore)" opacity=".68"/></g>
+                  <g transform="rotate(-67.5)"><ellipse rx="32" ry=".9" fill="url(#rayCore)" opacity=".68"/></g>
+                </g>
+              </g>
+              <circle class="star-aura" r="32" fill="url(#auraGrad)"/>
+              <circle class="star-core" r="7.4" fill="#ffffff"/>
+              <g class="star-burst">
+                <g class="burst-1"><circle r="11" fill="none" stroke="#d4fcff" stroke-width="1.35" opacity="0"/></g>
+                <g class="burst-2"><circle r="12" fill="none" stroke="#69e4ff" stroke-width=".9" opacity="0"/></g>
+              </g>
+            </g>
+            <g class="star-dormant">
+              <circle r="11" fill="url(#dormantGrad)"/>
+              <circle r="2.6" fill="#b6e1ff" opacity=".82"/>
+            </g>
+          </g>
+        </g>
+      </svg>
+    </div>
+
+    <footer class="caption">
+      <div id="wait" class="status" role="status" aria-live="polite">心海，正在醒来……</div>
+    </footer>
+  </main>
+
+  <!-- 错误提示层：只有 body.error 时才显示；盖在星图上面，文字由脚本用 textContent 写入 -->
+  <div class="error-shade" aria-hidden="true"></div>
+  <section class="error-panel" role="alert" aria-labelledby="errTitle">
+    <div class="err-card">
+      <div class="err-head">
+        <img class="err-logo" alt="" draggable="false">
+        <div class="err-meta">
+          <div class="err-kicker">KOKOMI · 启动提示</div>
+          <h1 id="errTitle" class="err-title">心海暂时没能醒来</h1>
+        </div>
+      </div>
+      <div id="err" class="err-detail"></div>
+      <p class="err-hint">可以先把窗口关掉再重新打开；如果一直这样，请把上面的提示转告维护者。</p>
+    </div>
+  </section>
+
+<script>window.__KOKOMI_R8__ = { variant: "__KOKOMI_R8_VARIANT__", guide: "__KOKOMI_R8_GUIDE__" };</script>
+<script>
+(function () {
+  'use strict';
+  /* Kokomi 嵌入配置：variant = play | run | idle | lit | reverse；guide=1 为安装/卸载引导器的透明背景无字幕模式。 */
+  var __EMBED = window.__KOKOMI_R8__ || {};
+  var VARIANT = __EMBED.variant || 'play';
+  var EMBED = true;
+  var GUIDE = __EMBED.guide === '1';
+  document.documentElement.classList.add('embed');
+  if (GUIDE) { document.documentElement.classList.add('embed-guide'); document.body.classList.add('embed-guide'); }
+
+  /* ======================================================================
+     常量：与 src/main.ts 的 LOADING_TOTAL_MS 必须一致（scripts/build.mjs 会校验）。
+     这里是页面侧唯一的时序来源；根端验收读 window.__kokomiSplash / __kokomiSplashState() / html[data-splash-*]。
+     ====================================================================== */
+  /* r8-waterthread-6 新时序（用户 2026-12-27 指示：每颗命之座仍用 0.5s 点亮，第 6 个命之座在 9.5s 点亮；总时长 10.7s 不变）：
+     第 6 颗 9500 ms 开始点亮 → 10000 ms 完全点亮（0.5s 整星绽放）→ 收束 700 ms → 10700 ms 进入主界面。
+     命之座点亮时刻统一等间隔 1900 ms：中心 0（开场渐亮，400 ms 核心满并射出第一束）→ 内左 1900 → 顶部 3800 → 右中 5700 → 底部 7600 → 最左 9500。
+     水光丝：首段中心→内左 400→1900（1500 ms，保留 400 ms 中心星开场后出发）；之后每段 1900 ms，抵达时刻即下一颗命之座点亮时刻。 */
+  var TOTAL = 10700;          // 动画总时长（ms，不变）
+  var FIRST = 400;            // 开场：中心星核心渐亮/射出第一束的时刻；中心星星辉自 0 ms 起 0.5 s 绽放
+  var LIT_BEAT = 1900;        // 命之座点亮间隔（ms）：0 → 1900 → 3800 → 5700 → 7600 → 9500
+  var LAST_LIT = 5 * LIT_BEAT; // 9500 ms：第 6 个命之座（最左）开始点亮
+  var RAYS_LIGHT_MS = 500;    // 每颗命之座的星辉从开始点亮到完全点亮：0.5 s（由非常小放大到最终大小并渐显）
+  var ALL_LIT = LAST_LIT + RAYS_LIGHT_MS; // 10000 ms：第 6 颗完全点亮，六颗全亮，开始收束
+  var OUTRO = TOTAL - ALL_LIT; // 700 ms：全亮后的收束时间
+  var SEG = LIT_BEAT;         // 兼容旧探针字段 segmentMs：命座点亮间隔 / 后四段光束行进时长（1900 ms；首段 1500 ms）
+  var ORDER = ['center', 'innerLeft', 'top', 'right', 'bottom', 'leftmost'];
+  var LIT_AT = [0, LIT_BEAT, 2 * LIT_BEAT, 3 * LIT_BEAT, 4 * LIT_BEAT, 5 * LIT_BEAT]; // 每颗星开始点亮时刻（ms）
+  var SEGMENTS = [
+    { from: 'center', to: 'innerLeft', fromIndex: 0, toIndex: 1, startMs: FIRST, endMs: LIT_AT[1] },        // 400 → 1900（1500 ms）
+    { from: 'innerLeft', to: 'top', fromIndex: 1, toIndex: 2, startMs: LIT_AT[1], endMs: LIT_AT[2] },        // 1900 → 3800
+    { from: 'top', to: 'right', fromIndex: 2, toIndex: 3, startMs: LIT_AT[2], endMs: LIT_AT[3] },            // 3800 → 5700
+    { from: 'right', to: 'bottom', fromIndex: 3, toIndex: 4, startMs: LIT_AT[3], endMs: LIT_AT[4] },         // 5700 → 7600
+    { from: 'bottom', to: 'leftmost', fromIndex: 4, toIndex: 5, startMs: LIT_AT[4], endMs: LIT_AT[5] }       // 7600 → 9500
+  ];
+  var docEl = document.documentElement;
+  var body = document.body;
+
+  var nowPerf = function () {
+    try { return performance.now(); } catch (e) { return Date.now(); }
+  };
+  var clamp01 = function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; };
+  var smooth = function (p) { p = clamp01(p); return 1 - Math.pow(1 - p, 2.2); };
+  var easeOutCubic = function (p) { p = clamp01(p); var q = 1 - p; return 1 - q * q * q; };
+
+  /* 视觉参数（不参与 lit / 全亮 / 完成的状态判定，状态始终只看上面的时钟常量） */
+  var LIT_RISE_MS = 560;      // 抵达后光晕由暗到满的渐强时长
+  var RAYS_IN_MS = 300;       // 核心/内光（.star-art）在抵达后点亮到满的时长（0.3s 内点亮命之座）
+  var RAYS_SCALE_FROM = 0.06; // 星芒组自身的起始缩放（再乘父级 .star-art 的 artScale；起始总倍率 0.04×0.06）；RAYS_LIGHT_MS=500 已在上方时序区定义
+  var BLOOM_SCALE_FROM = 0.04; // r8-waterthread-5：整颗星辉 .star-art（星核/内光/外晕/星芒）熄灭时的起始缩放
+  var HALO_SCALE_FROM = 0.10;  // r8-waterthread-5：外层柔晕 .star-halo（r106）熄灭时的起始缩放
+  var BREATH_PERIOD_MS = 5200; // 点亮后光晕缓慢呼吸的周期
+  var BURST1_MS = 1150;       // 抵达时的第一圈扩散光环
+  var BURST2_MS = 1380;       // 第二圈（稍晚、更大、更淡）
+  var BURST2_DELAY_MS = 90;
+
+  /* r7 星辉形制 + r8-waterthread-4 星芒展开参数：只读暴露为 __kokomiSplash.design；不参与任何 lit/phase 状态判定。 */
+  var R7STAR = {
+    litRiseMs: LIT_RISE_MS, raysInMs: RAYS_IN_MS, raysLightMs: RAYS_LIGHT_MS, raysScaleFrom: RAYS_SCALE_FROM, bloomScaleFrom: BLOOM_SCALE_FROM, haloScaleFrom: HALO_SCALE_FROM, breathPeriodMs: BREATH_PERIOD_MS,
+    burst1Ms: BURST1_MS, burst2Ms: BURST2_MS, burst2DelayMs: BURST2_DELAY_MS,
+    paths: '光珠抵达 litMoment 后才开始点亮：核心/内光 artO=easeOutCubic(age/300) → 0.3s 内达到满亮；haloO=easeOutCubic(age/560)×0.94×breath → 560ms 渐满；dormantO=1−presence。r8-waterthread-5：整颗星辉用 0.5s 的 smootherstep(age/500) 从非常小放大到最终大小并渐显——.star-art scale(0.04→1)（星核/内光/外晕/星芒整体）、.star-halo scale(0.10→1)、.star-rays 另叠加 scale(0.06→1) 且 opacity 0→0.92；在 100/200/250/300/400/500ms 的进度为 5.8%/31.7%/50%/68.3%/94.2%/100%。中心星 age 从开场 0ms 起算（0→500ms）。reduced 时同样保留 0.5s 整星绽放（仅取消循环呼吸/爆闪/摆动时间项/流光位移，见 reducedMotion）。'
+  };
+  /* r8 细水光丝设计参数（仅连线；星体/星芒/点亮已恢复 r7）。 */
+  var R8 = {
+    wireBreathBase: 0.955, wireBreathAmp: 0.045, wireBreathMs: 4600,
+    flowBreathLow: 0.82, flowBreathSpan: 0.18,
+    wiggle: { amplitude: 1.65, lambdaLong: 176, lambdaShort: 92, periodLongMs: 4200, periodShortMs: 6100, longWeight: 0.70, shortWeight: 0.30 }
+  };
+  var FLOW_SPEC = [
+    { id: 'ripple', cls: 'flow-ripple', speed: 26, dir: 1, seed: 0, pattern: [38, 22, 72, 34, 18, 46], baseOpacity: 0.24, breathingMs: 3800 },
+    { id: 'veil', cls: 'flow-veil', speed: 17, dir: -1, seed: 29, pattern: [64, 48, 30, 54], baseOpacity: 0.20, breathingMs: 5200 },
+    { id: 'glint', cls: 'flow-glint', speed: 41, dir: 1, seed: 53, pattern: [0.1, 58, 14, 74, 0.1, 96, 22, 52], baseOpacity: 0.46, breathingMs: 2900 }
+  ];
+  for (var fs = 0; fs < FLOW_SPEC.length; fs++) {
+    var period = 0;
+    for (var fp = 0; fp < FLOW_SPEC[fs].pattern.length; fp++) period += FLOW_SPEC[fs].pattern[fp];
+    FLOW_SPEC[fs].period = period;
+  }
+  function deepFreeze(o) {
+    if (o && typeof o === 'object' && !Object.isFrozen(o)) {
+      Object.freeze(o);
+      for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) deepFreeze(o[k]);
+    }
+    return o;
+  }
+  var CLEAR_RADIUS = 13.2;     // 水光丝径向让空：d = 13.2 × 星 scale；r7 的 auraGrad 在 r32 的约 50% 半径内近乎不透明，端点被星体吞没
+  var R8_SVG_NS = 'http://www.w3.org/2000/svg';
+  var designApi = deepFreeze({
+    version: 'r8-waterthread-6',
+    clock: 'performance.now() 单调时钟；requestAnimationFrame 逐帧绘制，100ms 后备补画；全部点亮/摆动/流动相位都是 elapsed 的纯函数',
+    reveal: {
+      curve: '到达式点亮：核心/内光不透明度 b(p)=1−(1−p)^3；中心星开场 0→400ms 由 computeAt().centerGlow（smooth）驱动核心/光晕；整颗星辉与星芒的 0.5s 放大渐显统一用 smootherstep(p)=p³×(p×(6p−15)+10)（先缓入再缓出，把变化铺满整个 500ms，旧版 easeOutCubic 前 150ms 就基本长完，肉眼像突然出现）。',
+      center: '中心星（i=0）：elapsed<400ms 时 w=centerGlow，haloO=w×0.92、artO=w、dormantO=clamp01(1−w×1.9)；≥400ms 后 haloO=0.94×breathC、artO=1、dormantO=0。整颗星辉始终按开场时钟 elapsed 做 0.5s 展开：bp=smootherstep(elapsed/500)；.star-art scale=0.04+0.96×bp，.star-halo scale=0.10+0.90×bp，.star-rays 内层 scale=0.06+0.94×bp，raysO=0.92×bp。≥500ms 后全部为最终大小 / raysO .92（满亮，无旧 r7 的 760ms 轻闪）。reduced 时同样按上述 smootherstep 0.5s 绽放，仅呼吸固定。',
+      target: '其余五颗星在光珠抵达前只显示冷蓝暗星（.star-dormant），不提前预兆、不提前渐亮；光珠抵达命之座位置的时刻 litMoment=1900/3800/5700/7600/9500ms（= LIT_AT[i]，r8-waterthread-6 新时序；也是线行进 p=1 的时刻）起开始点亮：age=elapsed−litMoment。核心/内光 artO=easeOutCubic(age/300) → 0.3s 内达到满亮；haloO=easeOutCubic(age/560)×0.94×breath；dormantO=1−presence。整颗星辉从熄灭到完全点亮需要 raysLightMs=500ms：bp=smootherstep(age/500)；.star-art scale=0.04+0.96×bp（星核/内光/外晕/星芒整体从 4% 到最终大小），.star-halo scale=0.10+0.90×bp（外层柔晕从 10% 到最终大小），.star-rays 内层 scale=0.06+0.94×bp（星芒相对星核再展开；起始总倍率 0.04×0.06=0.0024），raysO=0.92×bp（0→92% 渐显；核心/内光父级 artO 在 300ms 时已是 1，星体不透明度在 0–300ms 与星芒亮度叠加持续上升）。age=100/200/250/300/350/400/450/500ms 时 bp=0.058/0.317/0.500/0.683/0.789/0.942/0.991/1。age≥500ms 后全部为最终大小、raysO=0.92。reduced 时仍按上述 0.3s 核心点亮 + 0.5s 整星绽放；循环呼吸/爆闪/摆动时间项/流光位移不启用。',
+      params: R7STAR,
+      components: '星体/星芒形制沿用 r7：.star-halo r106、.star-aura r32、.star-core r7.4；六颗星各 8 向星芒（0°/±22.5°/±45°/±67.5°/90°，每向 ray-veil 外纱 + ray-main 主芒 + ray-hot 白热芯）+ 水平 ray-rose 淡粉紫外带；无细针芒。r8-waterthread-5 把 0.5s 放大渐显从只作用于星芒扩大到整颗星辉，并改用先缓入再缓出的 smootherstep，让过程肉眼可见。',
+      breathing: '点亮后：光晕呼吸 0.87+0.13×(0.5+0.5×sin(2π×elapsed/5200+i×1.03))；星芒在 0.5s 完全点亮后保持 0.92（取消 r7 的 760ms 额外轻闪，渐显过程单调到满）。',
+      bursts: 'r7 抵达扩散环保留：第一圈 BURST1_MS=1150ms（r 11→61），第二圈延迟 90ms、BURST2_MS=1380ms（r 12→92），由时钟逐帧驱动；reduced 或 done 后不显示。'
+    },
+    star: {
+      style: 'r7-starflow + r8-waterthread-5 整颗星辉 0.5s 从非常小放大到最终大小并渐显（r7 八向星芒形制；smootherstep；不再使用 r8 柔星参数）',
+      haloRadius: 106, auraRadius: 32, coreRadius: 7.4, coreColor: '#ffffff', dormantOuterRadius: 11, dormantInnerRadius: 2.6,
+      rays: { directionsDeg: [0, 22.5, 45, 67.5, 90, -22.5, -45, -67.5], layers: ['ray-veil', 'ray-main', 'ray-hot'], rose: 'ray-rose 水平淡粉紫外带', pins: false, unfurl: { durationMs: RAYS_LIGHT_MS, fromScale: RAYS_SCALE_FROM, toScale: 1, fromOpacity: 0, toOpacity: 0.92, easing: 'smootherstep(p)=p*p*p*(p*(p*6-15)+10)；整星 .star-art 另乘 scale(0.04→1)', trigger: '每颗星自己的点亮时刻：中心星 elapsed=0ms，其余 litMoment=1900/3800/5700/7600/9500ms；每颗 0.5s 由非常小放大到最终并渐显完成' } },
+      bloom: { durationMs: RAYS_LIGHT_MS, easing: 'smootherstep(age/500)', artScaleFrom: BLOOM_SCALE_FROM, artScaleTo: 1, haloScaleFrom: HALO_SCALE_FROM, haloScaleTo: 1, raysScaleFrom: RAYS_SCALE_FROM, raysScaleTo: 1, raysOpacityTo: 0.92, note: '.star-art 含 star-aura/star-rays/star-core/star-burst，整组缩放；.star-halo 是 .star 的直接子圆，单独缩放；.star-dormant 不缩放并在 560ms 内淡出。' },
+      ignite: '光珠抵达后 0.3s 内核心/内光达到满亮（artO=easeOutCubic(age/300)→1.0，实际尺寸随整星 0.5s 展开到最终大小），halo 560ms 渐满；整颗星辉与星芒从熄灭到完全点亮需 0.5s：raysLightMs=500、smootherstep(age/500)，.star-art scale 0.04→1、.star-halo scale 0.10→1、.star-rays 内层 scale 0.06→1 且 raysO 0→0.92，同时由非常小放大到最终大小并渐显；到达前仅冷蓝暗星；中心星从开场 0ms 起 0→500ms 展开。'
+    },
+    clear: {
+      rule: '水光丝端点沿自身方向从星心内缩 d=13.2×scale；r7 auraGrad（aura r32）在约 r≈16×scale 以内近乎不透明，端点被星体吞没；星组在全部水光丝之后绘制在上层并覆盖',
+      radius: CLEAR_RADIUS, byStar: { center: 13.73, innerLeft: 12.94, top: 15.05, right: 13.99, bottom: 13.46, leftmost: 14.26 },
+      stacking: 'beams(水光丝本体5层 → 内流微光3层 → 小光珠) 先画；stars(r7 星辉：外晕 → 8 向星芒 → 不透明内光 → 白核) 后画在上层（全图只有这 5 条主丝，没有第 6 条渐现边）'
+    },
+    waterline: {
+      unitToPxAt1918: '≈1.18px/单位', layers: [
+        { cls: 'wl-haze', color: '#167bff', widthUnits: 7.4, widthPxAt1918: 8.73, opacity: .08 },
+        { cls: 'wl-glow', color: '#19a8ff', widthUnits: 4.5, widthPxAt1918: 5.31, opacity: .21 },
+        { cls: 'wl-body', color: '#2bd3ff', widthUnits: 2.55, widthPxAt1918: 3.01, opacity: .62 },
+        { cls: 'wl-soft', color: '#8ceeff', widthUnits: 1.7, widthPxAt1918: 2.01, opacity: .66 },
+        { cls: 'wl-core', color: '#f4ffff', widthUnits: 1.42, widthPxAt1918: 1.68, opacity: .86 }
+      ],
+      wiggling: '中心线沿每段垂向轻摆：lat(s,t)=1.65×sin(πs/L)×(0.70×sin(2πs/176 − 2πt/4200 + φ)+0.30×sin(2πs/92 + 2πt/6100 + 1.37φ))；两端 lat=0，峰值约 1.65 单位≈1.95px@1918；φ=0.55+1.71×边序号；reduced 时 t=0 固定静态柔弯。每帧重算 path d。',
+      breathing: '整条丝亮度倍率 0.955±0.045（周期 4600ms，每边错相 1.37）；流纹另有 0.82–1.0 的慢呼吸。',
+      flow: FLOW_SPEC,
+      extension: '行进段从 trimmed 起点到下一颗星沿直线轴按 p=(elapsed−start)/2000 延伸；path 的曲线横向位移包络两端为 0，clip 宽=已走长度+0.45；光珠跟随曲线前端；done 后全段持续摆动/微流至 10700ms 冻结。',
+      bead: { haloRadius: 12.5, coreRadius: 4.6, whiteRadius: 1.9, colors: ['#beadHalo', '#beadCore', '#ffffff'], tail: '无（已移除三层尾焰/大亮头/头部十字芒）' }
+    },
+    reducedMotion: 'reduced（r8-waterthread-5 修订）：为兼容系统 prefers-reduced-motion:reduce（Windows 关闭窗口动画时普通实例即如此）而保留一次性点亮渐显——抵达前仅冷蓝暗星；抵达时刻起核心/内光 artO=easeOutCubic(age/300) 0.3s 内到满，整星 .star-art(0.04→1)/.star-halo(0.10→1)/.star-rays(0.06→1) 与 raysO(0→0.92) 仍按 smootherstep(age/500) 在 0.5s 内从极小放大到最终大小并渐显；中心星自开场 0ms 起同样 0→500ms 展开。仅取消：循环呼吸/微闪（breath=1）、水丝呼吸、蛇形摆动时间项（t=0 静态柔弯）、流光位移（固定相位）与抵达爆闪环。五条主丝仍随时钟行进与点亮，时序不变。',
+  });
+
+  /* ---------- 运行状态（页面内部；对外只给只读 getter / 即时快照） ---------- */
+  var R = {
+    mode: 'boot',              // boot | animated | error | fallback
+    reduced: false,
+    startedAt: null,           // performance.now() 时钟起点
+    startedAtEpoch: null,      // Date.now() 对应值，上报给主进程、写入 data-splash-started-at
+    allLitObservedAt: null,
+    allLitObservedAtEpoch: null,
+    completedAt: null,         // 时钟走到 TOTAL 后第一次渲染观察到的 performance.now()
+    completedAtEpoch: null,
+    finished: false,
+    litObservedAt: [null, null, null, null, null, null],
+    litObservedAtEpoch: [null, null, null, null, null, null],
+    lastWake: -1
+  };
+
+  /* ---------- 由经过的毫秒数计算全部状态；纯函数，不读写 DOM ---------- */
+  function computeAt(elapsedMs) {
+    var e = elapsedMs < 0 ? 0 : elapsedMs;
+    var lit, active, segP, phase, centerGlow;
+    if (e < FIRST) {
+      phase = 'center';
+      lit = 0;
+      active = -1;
+      segP = 0;
+      centerGlow = smooth(e / FIRST);
+    } else {
+      centerGlow = 1;
+      if (e < LAST_LIT) {
+        phase = 'travelling';
+        var idx = 0;
+        for (var q = 0; q < SEGMENTS.length; q++) {
+          if (e >= SEGMENTS[q].startMs && e < SEGMENTS[q].endMs) { idx = q; break; }
+        }
+        var cur = SEGMENTS[idx];
+        active = idx;
+        segP = clamp01((e - cur.startMs) / (cur.endMs - cur.startMs));
+        lit = 1 + idx; // 段 idx 行进中：中心 + 已抵达的 idx 颗目标星（400→lit 1，1900→2，3800→3，5700→4，7600→5）
+      } else if (e < TOTAL) {
+        // 9500–10000：第 6 颗（最左）已抵达、正在 0.5s 绽放（lit=6，尚未全亮）；10000–10700：全亮收束（allLit=true）
+        phase = 'outro';
+        lit = 6;
+        active = -1;
+        segP = 0;
+      } else {
+        phase = 'done';
+        lit = 6;
+        active = -1;
+        segP = 0;
+      }
+    }
+    var allLit = e >= ALL_LIT;
+    var done = e >= TOTAL;
+    return {
+      elapsedMs: e,
+      phase: phase,
+      lit: lit,
+      activeSegment: active,
+      segmentProgress: segP,
+      beamProgress: segP,
+      centerGlow: centerGlow,
+      allLit: allLit,
+      done: done,
+      overallProgress: clamp01(e / TOTAL),
+      progress: clamp01(e / TOTAL)
+    };
+  }
+
+  function baseState(now) {
+    return {
+      totalMs: TOTAL,
+      firstStarMs: FIRST,
+      segmentMs: SEG,
+      outroMs: OUTRO,
+      allLitMs: ALL_LIT,
+      order: ORDER.slice(),
+      segments: SEGMENTS,
+      reducedMotion: R.reduced,
+      mode: R.mode,
+      startedAt: R.startedAt,
+      startedAtEpoch: R.startedAtEpoch,
+      completedAt: R.completedAt,
+      completedAtEpoch: R.completedAtEpoch,
+      doneAt: R.completedAt,
+      doneAtEpoch: R.completedAtEpoch,
+      allLitObservedAt: R.allLitObservedAt,
+      allLitObservedAtEpoch: R.allLitObservedAtEpoch,
+      litObservedAt: R.litObservedAt.slice(),
+      litObservedAtEpoch: R.litObservedAtEpoch.slice(),
+      flowClockMs: 0,
+      now: now
+    };
+  }
+
+  function snapshot() {
+    var now = nowPerf();
+    var s = baseState(now);
+    if (R.mode === 'error') {
+      s.phase = 'error'; s.elapsedMs = 0; s.lit = 0; s.activeSegment = -1; s.segmentProgress = 0; s.beamProgress = 0;
+      s.centerGlow = 0; s.allLit = false; s.done = false; s.overallProgress = 0; s.progress = 0;
+      return s;
+    }
+    if (R.startedAt === null) {
+      s.phase = 'boot'; s.elapsedMs = 0; s.lit = 0; s.activeSegment = -1; s.segmentProgress = 0; s.beamProgress = 0;
+      s.centerGlow = 0; s.allLit = false; s.done = false; s.overallProgress = 0; s.progress = 0;
+      return s;
+    }
+    var __snapElapsed = VARIANT === 'idle' ? 0 : (VARIANT === 'lit' ? TOTAL : (VARIANT === 'reverse' ? Math.max(0, TOTAL - (now - R.startedAt)) : (now - R.startedAt)));
+    var c = computeAt(__snapElapsed);
+    for (var k in c) s[k] = c[k];
+    s.flowClockMs = (R.reduced || R.mode !== 'animated') ? 0 : Math.max(0, Math.min(TOTAL, __snapElapsed));
+    if (R.finished && VARIANT !== 'idle' && VARIANT !== 'lit' && VARIANT !== 'reverse') { s.phase = 'done'; s.done = true; s.allLit = true; s.lit = 6; s.activeSegment = -1; s.segmentProgress = 0; s.beamProgress = 0; s.overallProgress = 1; s.progress = 1; }
+    if (R.mode === 'fallback') s.mode = 'fallback';
+    return s;
+  }
+
+  /* r8 流动相位快照（只读）：flowClockMs 为驱动流纹/摆动的动画时钟毫秒；reduced 时时钟冻结为 0，流纹与摆动显示固定相位静态纹理。 */
+  function flowSnapshot() {
+    var now = nowPerf();
+    var clock = 0;
+    if (R.mode === 'animated' && R.startedAt !== null && !R.reduced) {
+      var e = now - R.startedAt;
+      if (R.finished || e >= TOTAL) e = TOTAL;
+      if (e < 0) e = 0;
+      clock = e;
+    }
+    var streams = [];
+    for (var k = 0; k < FLOW_SPEC.length; k++) {
+      var sp = FLOW_SPEC[k];
+      streams.push({ id: sp.id, class: sp.cls, speed: sp.speed, direction: sp.dir > 0 ? 'from→to' : 'to→from', period: sp.period, patternSum: sp.period, seed: sp.seed, baseOpacity: sp.baseOpacity, breathingMs: sp.breathingMs });
+    }
+    return { clockMs: clock, moving: !R.reduced && R.mode === 'animated' && clock < TOTAL, direction: 'dir=+1 from→to；dir=-1 to→from', formula: 'offset = -(((clockMs/1000)*speed*dir + seed + strandIndex*17) mod period)', wiggle: { amplitudeUnits: R8.wiggle.amplitude, periodLongMs: R8.wiggle.periodLongMs, periodShortMs: R8.wiggle.periodShortMs, frozenAtZeroInReduced: R.reduced }, streams: streams };
+  }
+  function flowOffsetFor(strand, phaseMs) {
+    if (R.reduced) return (-strand.seed).toFixed(2);
+    var travel = (phaseMs / 1000) * strand.speed * strand.dir + strand.seed;
+    var p = strand.period;
+    var m = ((travel % p) + p) % p;
+    return (-m).toFixed(2);
+  }
+
+  /* ---------- 只读验收接口（对象不可写；getter 实时反映时钟；字符串化可得配置+当前值） ---------- */
+  var api = {};
+  Object.defineProperties(api, {
+    totalMs: { value: TOTAL, enumerable: true },
+    firstStarMs: { value: FIRST, enumerable: true },
+    segmentMs: { value: SEG, enumerable: true },
+    outroMs: { value: OUTRO, enumerable: true },
+    allLitMs: { value: ALL_LIT, enumerable: true },
+    order: { value: Object.freeze(ORDER.slice()), enumerable: true },
+    segments: { value: Object.freeze(SEGMENTS.map(function (x) { return Object.freeze(x); })), enumerable: true },
+    startedAt: { get: function () { return R.startedAt; }, enumerable: true },
+    startedAtEpoch: { get: function () { return R.startedAtEpoch; }, enumerable: true },
+    completedAt: { get: function () { return R.completedAt; }, enumerable: true },
+    completedAtEpoch: { get: function () { return R.completedAtEpoch; }, enumerable: true },
+    doneAt: { get: function () { return R.completedAt; }, enumerable: true },
+    lit: { get: function () { return snapshot().lit; }, enumerable: true },
+    activeSegment: { get: function () { return snapshot().activeSegment; }, enumerable: true },
+    progress: { get: function () { return snapshot().progress; }, enumerable: true },
+    segmentProgress: { get: function () { return snapshot().segmentProgress; }, enumerable: true },
+    allLit: { get: function () { return snapshot().allLit; }, enumerable: true },
+    done: { get: function () { return snapshot().done; }, enumerable: true },
+    phase: { get: function () { return snapshot().phase; }, enumerable: true },
+    reducedMotion: { get: function () { return R.reduced; }, enumerable: true },
+    design: { value: designApi, enumerable: true },
+    flowClockMs: { get: function () { return snapshot().flowClockMs; }, enumerable: true },
+    flow: { get: function () { return flowSnapshot(); }, enumerable: true }
+  });
+  Object.freeze(api);
+  Object.defineProperty(window, '__kokomiSplash', { value: api, enumerable: true, configurable: false, writable: false });
+  Object.defineProperty(window, '__kokomiSplashState', { value: snapshot, enumerable: true, configurable: false, writable: false });
+
+  function setData(name, value) {
+    var key = 'data-splash-' + name;
+    var text = String(value);
+    if (docEl.getAttribute(key) !== text) docEl.setAttribute(key, text);
+  }
+
+  /* ---------- 查询参数：theme / error（与旧启动页行为保持兼容） ---------- */
+  var query = null;
+  try { query = new URLSearchParams(window.location.search); } catch (e) { query = null; }
+  function param(name) { return query ? query.get(name) : null; }
+
+  var theme = String(param('theme') || 'dark').toLowerCase();
+  if (theme !== 'dark' && theme !== 'navy' && theme !== 'light') theme = 'dark';
+  body.classList.add(theme, 'theme-' + theme);
+
+  var errorText = param('error');
+  var reduce = false;
+  try { reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { reduce = false; }
+  R.reduced = reduce;
+  setData('reduced-motion', reduce ? 'true' : 'false');
+
+  var stars = [];
+  var beams = [];
+
+  /* 把全部星点亮为静态终态（错误页背景 / 降级）。resetInline=true 时还要清掉脚本逐帧写入的内联样式，
+     让 CSS 的 .star.lit 终态规则（光晕 .96、星芒 .96、核心全亮）接管。 */
+  function lightAllStatic(resetInline) {
+    for (var i = 0; i < stars.length; i++) stars[i].classList.add('lit');
+    if (resetInline) {
+      var parts = document.querySelectorAll('.star-halo, .star-art, .star-rays, .star-dormant, .burst-1 circle, .burst-2 circle');
+      for (var j = 0; j < parts.length; j++) parts[j].style.removeProperty('opacity');
+      var scaledAtRest = document.querySelectorAll('.star-halo, .star-art, .star-rays');
+      for (var k = 0; k < scaledAtRest.length; k++) scaledAtRest[k].removeAttribute('transform');
+    }
+    body.classList.add('all-lit');
+  }
+
+  /* ======================================================================
+     错误页：立即显示错误卡片与压暗的静态全亮星图；不启动动画时钟、不上报起点、不安排切换。
+     ====================================================================== */
+  if (errorText) {
+    R.mode = 'error';
+    body.classList.add('error');
+    var errEl = document.getElementById('err');
+    if (errEl) errEl.textContent = errorText;   // 纯文本写入，不解析 HTML
+    try { lightAllStatic(); } catch (e) {}
+    setData('phase', 'error');
+    setData('lit', '0');
+    setData('active-segment', '-1');
+    setData('all-lit', 'false');
+    return;
+  }
+
+  /* ======================================================================
+     正常启动：全部视觉由 performance.now() 单调时钟驱动。
+     - 时钟起点在脚本这里同步取得（不依赖首帧 rAF 是否被隐藏/后台窗口节流），并立刻上报主进程，
+       主进程据此在 TOTAL 之后极短余量处切入主界面；即使 --hidden 窗口的 rAF 被暂停，切换也准时。
+     - rAF 负责前台流畅绘制；一个 100 ms 的后备节拍只在 rAF 不跑（被节流/遮挡）时补画和记录状态。
+       两者都只调用 render(nowPerf())，进度永远由时钟算出，不累计误差。
+     ====================================================================== */
+  var rafFn = null;
+  var starFx = [];
+  /* r8-waterthread-5 诊断迹线（只读、轻量）：每帧记录时钟与每颗星的星体缩放/星芒不透明度，
+     每 24 帧与 pagehide 时写入 localStorage（键名带本次启动时刻）；用于排查无调试端口时普通实例是否逐帧绘制。不影响视觉。 */
+  var splashTrace = [];
+  function saveSplashTrace() {
+    try {
+      if (!splashTrace.length) return;
+      localStorage.setItem('kokomi.splash.trace.' + R.startedAtEpoch, JSON.stringify({ start: R.startedAtEpoch, now: Date.now(), reduced: R.reduced, hidden: document.hidden, vis: document.visibilityState, rows: splashTrace }));
+    } catch (e) {}
+  }
+
+  function smoother(p) { p = clamp01(p); return p * p * p * (p * (p * 6 - 15) + 10); }
+  function r8Lateral(wire, s, phaseMs) {
+    var W = R8.wiggle, t = R.reduced ? 0 : phaseMs;
+    var env = Math.sin(Math.PI * clamp01(s / wire.len));
+    var k1 = 2 * Math.PI / W.lambdaLong, k2 = 2 * Math.PI / W.lambdaShort;
+    var w1 = 2 * Math.PI / W.periodLongMs, w2 = 2 * Math.PI / W.periodShortMs;
+    return W.amplitude * env * (W.longWeight * Math.sin(k1 * s - w1 * t + wire.phase) + W.shortWeight * Math.sin(k2 * s + w2 * t + wire.phase * 1.37));
+  }
+  function r8WireD(wire, phaseMs) {
+    var L = wire.len, N = Math.max(14, Math.round(L / 6.2)), d = '';
+    for (var j = 0; j <= N; j++) {
+      var s = L * j / N, lat = r8Lateral(wire, s, phaseMs);
+      var x = wire.x1 + wire.ux * s - wire.uy * lat, y = wire.y1 + wire.uy * s + wire.ux * lat;
+      d += (j ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2) + (j < N ? ' ' : '');
+    }
+    return d;
+  }
+  function r8MakeWire(host, x1, y1, x2, y2, idx) {
+    var dx = x2 - x1, dy = y2 - y1, len = Math.sqrt(dx * dx + dy * dy);
+    var wire = { host: host, x1: x1, y1: y1, x2: x2, y2: y2, dx: dx, dy: dy, len: len, ux: dx / len, uy: dy / len, phase: 0.55 + idx * 1.71, paths: [], flows: [], lastD: '' };
+    var base = ['wl-haze', 'wl-glow', 'wl-body', 'wl-soft', 'wl-core'];
+    for (var b = 0; b < base.length; b++) {
+      var p = document.createElementNS(R8_SVG_NS, 'path');
+      p.setAttribute('class', 'wl ' + base[b]); p.setAttribute('fill', 'none');
+      host.appendChild(p); wire.paths.push(p);
+    }
+    for (var f = 0; f < FLOW_SPEC.length; f++) {
+      var sp = FLOW_SPEC[f];
+      var el = document.createElementNS(R8_SVG_NS, 'path');
+      el.setAttribute('class', 'wl flow-layer ' + sp.cls); el.setAttribute('fill', 'none');
+      el.setAttribute('stroke-dasharray', sp.pattern.join(' '));
+      host.appendChild(el); wire.paths.push(el);
+      wire.flows.push({ el: el, period: sp.period, speed: sp.speed, dir: sp.dir, seed: sp.seed + idx * 17, baseO: sp.baseOpacity, breatheMs: sp.breathingMs, lastOffset: null, lastOpacity: null });
+    }
+    return wire;
+  }
+  function r8UpdateFlows(wire, flowMs) {
+    for (var st = 0; st < wire.flows.length; st++) {
+      var fl = wire.flows[st];
+      var off = flowOffsetFor(fl, flowMs);
+      if (fl.lastOffset !== off) { fl.el.setAttribute('stroke-dashoffset', off); fl.lastOffset = off; }
+      var br = R.reduced ? 1 : (R8.flowBreathLow + R8.flowBreathSpan * (0.5 + 0.5 * Math.sin((flowMs / fl.breatheMs) * Math.PI * 2 + wire.phase + st * 1.93)));
+      var o = (fl.baseO * br).toFixed(3);
+      if (fl.lastOpacity !== o) { fl.el.style.opacity = o; fl.lastOpacity = o; }
+    }
+  }
+  function startSplash() {
+    // 每颗星：光晕/星芒+核心/未点亮暗星/抵达扩散环引用（r7 星辉），全部由 render() 按同一个时钟写内联样式。
+    for (var si = 0; si < stars.length; si++) {
+      var starEl = stars[si];
+      starFx.push({
+        el: starEl,
+        halo: starEl.querySelector('.star-halo'),
+        art: starEl.querySelector('.star-art'),
+        rays: starEl.querySelector('.star-rays'),
+        dormant: starEl.querySelector('.star-dormant'),
+        burst1: starEl.querySelector('.burst-1 circle'),
+        burst2: starEl.querySelector('.burst-2 circle')
+      });
+      // 首帧前整颗星辉就处于「熄灭」的极小起始尺寸，保证只读探针在 rAF 首帧前读取时 transform 已有有效值。
+      var fxInit = starFx[starFx.length - 1];
+      if (fxInit.rays) fxInit.rays.setAttribute('transform', 'scale(' + RAYS_SCALE_FROM.toFixed(4) + ')');
+      if (fxInit.art) fxInit.art.setAttribute('transform', 'scale(' + BLOOM_SCALE_FROM.toFixed(4) + ')');
+      if (fxInit.halo) fxInit.halo.setAttribute('transform', 'scale(' + HALO_SCALE_FROM.toFixed(4) + ')');
+    }
+    var defsEl = document.querySelector('.constellation defs');
+    var beamEls = Array.prototype.slice.call(document.querySelectorAll('.beam'));
+    for (var i = 0; i < beamEls.length; i++) {
+      var el = beamEls[i];
+      var x1 = parseFloat(el.getAttribute('data-x1')), y1 = parseFloat(el.getAttribute('data-y1'));
+      var x2 = parseFloat(el.getAttribute('data-x2')), y2 = parseFloat(el.getAttribute('data-y2'));
+      var dx = x2 - x1, dy = y2 - y1, len = Math.sqrt(dx * dx + dy * dy), angle = Math.atan2(dy, dx) * 180 / Math.PI;
+      var host = el.querySelector('.beam-wire');
+      var cutRect = null;
+      if (defsEl && host) {
+        var clipId = 'beamClip-' + i;
+        var cp = document.createElementNS(R8_SVG_NS, 'clipPath');
+        cp.setAttribute('id', clipId); cp.setAttribute('clipPathUnits', 'userSpaceOnUse');
+        cutRect = document.createElementNS(R8_SVG_NS, 'rect');
+        cutRect.setAttribute('x', '0'); cutRect.setAttribute('y', '-46'); cutRect.setAttribute('width', '0'); cutRect.setAttribute('height', '92');
+        cutRect.setAttribute('transform', 'translate(' + x1.toFixed(3) + ' ' + y1.toFixed(3) + ') rotate(' + angle.toFixed(4) + ')');
+        cp.appendChild(cutRect); defsEl.appendChild(cp);
+        host.setAttribute('clip-path', 'url(#' + clipId + ')');
+      }
+      var wire = r8MakeWire(host, x1, y1, x2, y2, i);
+      beams.push({ el: el, wire: wire, cutRect: cutRect, flowWidth: -1, bead: el.querySelector('.beam-bead'), on: false, active: false });
+    }
+    R.mode = 'animated';
+    R.startedAtEpoch = Date.now();
+    R.startedAt = nowPerf();
+    setData('phase', 'center');
+    setData('lit', '0');
+    setData('active-segment', '-1');
+    setData('all-lit', 'false');
+    setData('started-at', R.startedAtEpoch);
+    setData('started-at-perf', R.startedAt);
+    setData('progress', '0.000');
+    setData('segment-progress', '0.000');
+    setData('elapsed-ms', '0');
+
+    // 外壳时钟上报只在独立桌面壳启动页（非嵌入）发生；嵌入在主页面/引导器里时由外层掌握时序。
+    if (!EMBED) {
+      try {
+        var shellApi = window.openfishShell;
+        if (shellApi && typeof shellApi.reportSplashStarted === 'function') {
+          shellApi.reportSplashStarted({ startedAt: R.startedAtEpoch, startedAtPerf: R.startedAt, totalMs: TOTAL, firstStarMs: FIRST, segmentMs: SEG });
+        }
+      } catch (e) {}
+    }
+
+    if (typeof window.requestAnimationFrame === 'function') rafFn = window.requestAnimationFrame.bind(window);
+    var backup = null;
+    try { window.addEventListener('pagehide', saveSplashTrace); } catch (e) {}
+    var frame = function () {
+      if (R.mode !== 'animated' || R.finished) return;
+      render();
+      if (!R.finished && rafFn) rafFn(frame);
+    };
+    var backupFn = function () {
+      if (R.mode !== 'animated' || R.finished) {
+        if (backup !== null) { window.clearInterval(backup); backup = null; }
+        return;
+      }
+      render();
+      if (R.finished && backup !== null) { window.clearInterval(backup); backup = null; }
+    };
+    // rAF 主循环（前台流畅）；后备节拍只在 rAF 不跑时补画，二者都读同一个时钟。
+    if (VARIANT === 'idle' || VARIANT === 'lit') {
+      // 引导器静态帧：全灭（0ms）或全亮（10700ms），渲染一帧后冻结，不启动 rAF / 后备节拍。
+      render();
+      R.finished = true;
+      return;
+    }
+    if (rafFn) rafFn(frame);
+    backup = window.setInterval(backupFn, 100);
+
+    function render() {
+      var now = nowPerf();
+      var ageMs = now - R.startedAt;
+      var elapsed;
+      if (VARIANT === 'idle') elapsed = 0;
+      else if (VARIANT === 'lit') elapsed = TOTAL;
+      else if (VARIANT === 'reverse') elapsed = Math.max(0, TOTAL - ageMs);
+      else elapsed = ageMs;
+      var s = computeAt(elapsed);
+      var frameArtScales = [], frameRayOps = [];
+      var flowMs = elapsed > TOTAL ? TOTAL : elapsed;
+      var RV = R8;
+
+      /* ---- r8-waterthread-4：r7 八向星芒形制不变；星芒从熄灭到完全点亮需 0.5s——
+         0.5s 内 transform=scale(0.06→1) 从非常小放大到最终大小，同时 opacity 0→0.92 渐显（easeOutCubic(age/500)）。
+         核心/内光仍按 r7 在光珠抵达后 0.3s 内点亮（artO），光晕 560ms 渐满；中心星开场 0→400ms 核心渐亮，
+         它的星芒自开场 0ms 起同样 0.5s 放大渐显。星：光晕/星芒/呼吸/抵达光环全部按同一个时钟逐帧驱动。 ---- */
+      for (var i = 0; i < starFx.length; i++) {
+        var fx = starFx[i];
+        var isCenter = i === 0;
+        var litMoment = i === 0 ? FIRST : LIT_AT[i]; // 中心在开场满亮（400ms 记 lit 状态）；其余第 i 颗在 LIT_AT[i]（1900/3800/5700/7600/9500）开始点亮
+        if (elapsed >= litMoment && !fx.el.classList.contains('lit')) {
+          fx.el.classList.add('lit');
+          R.litObservedAt[i] = now;
+          R.litObservedAtEpoch[i] = Date.now();
+        }
+        var haloO, artO, raysO, dormantO, raysScale, artScale, haloScale;
+        var fxReduced = R.reduced; // r8-waterthread-5 修订：系统 reduced 下仍保留一次性 0.5s 整星绽放 + 0.3s 核心点亮，只去掉循环呼吸/爆闪等
+        if (isCenter && elapsed < FIRST) {
+          // 开场 0–400 ms：中心星核心/光晕由暗到亮；整颗星辉（含星芒）自开场 0ms 起用 0.5s 从非常小放大到最终大小并渐显
+          var w = s.centerGlow;
+          haloO = w * 0.92;
+          artO = w;
+          var bpC0 = smoother(elapsed / RAYS_LIGHT_MS);
+          raysO = 0.92 * bpC0;
+          raysScale = RAYS_SCALE_FROM + (1 - RAYS_SCALE_FROM) * bpC0;
+          artScale = BLOOM_SCALE_FROM + (1 - BLOOM_SCALE_FROM) * bpC0;
+          haloScale = HALO_SCALE_FROM + (1 - HALO_SCALE_FROM) * bpC0;
+          dormantO = clamp01(1 - w * 1.9);
+        } else if (isCenter) {
+          // 中心星核心/光晕满亮后保持；正常模式缓慢呼吸，reduced 固定满值；整星 0.5s 展开继续到 elapsed=500ms 完成
+          var breathC = fxReduced ? 1 : 0.87 + 0.13 * (0.5 + 0.5 * Math.sin((elapsed / BREATH_PERIOD_MS) * Math.PI * 2));
+          haloO = 0.94 * breathC;
+          artO = 1;
+          var bpC = smoother(elapsed / RAYS_LIGHT_MS);
+          raysO = 0.92 * bpC;
+          raysScale = RAYS_SCALE_FROM + (1 - RAYS_SCALE_FROM) * bpC;
+          artScale = BLOOM_SCALE_FROM + (1 - BLOOM_SCALE_FROM) * bpC;
+          haloScale = HALO_SCALE_FROM + (1 - HALO_SCALE_FROM) * bpC;
+          dormantO = 0;
+        } else if (elapsed < litMoment) {
+          // 未点亮：仅冷蓝暗星；星辉尺寸停在极小初值，确保到达后是从熄灭的极小态绽放
+          haloO = 0; artO = 0; raysO = 0; dormantO = 1;
+          raysScale = RAYS_SCALE_FROM;
+          artScale = BLOOM_SCALE_FROM;
+          haloScale = HALO_SCALE_FROM;
+        } else {
+          // 抵达式点亮：核心/内光 0.3s 内达到满亮；整颗星辉（核/内光/外晕/星芒）与星芒在 0.5s 内 smootherstep 从非常小放大到最终大小并渐显
+          var age = elapsed - litMoment;
+          var presence = easeOutCubic(age / LIT_RISE_MS);
+          var breath = fxReduced ? 1 : 0.87 + 0.13 * (0.5 + 0.5 * Math.sin((elapsed / BREATH_PERIOD_MS) * Math.PI * 2 + i * 1.03));
+          haloO = presence * 0.94 * breath;
+          artO = easeOutCubic(age / RAYS_IN_MS);
+          var bloomP = smoother(age / RAYS_LIGHT_MS); // r8-waterthread-5：先缓入再缓出，把 0.5s 的放大渐显铺满整个时长
+          raysO = 0.92 * bloomP;
+          raysScale = RAYS_SCALE_FROM + (1 - RAYS_SCALE_FROM) * bloomP;
+          artScale = BLOOM_SCALE_FROM + (1 - BLOOM_SCALE_FROM) * bloomP;
+          haloScale = HALO_SCALE_FROM + (1 - HALO_SCALE_FROM) * bloomP;
+          dormantO = 1 - presence;
+        }
+        fx.halo.style.opacity = haloO.toFixed(3);
+        fx.art.style.opacity = artO.toFixed(3);
+        fx.rays.style.opacity = raysO.toFixed(3);
+        var raysTf = 'scale(' + raysScale.toFixed(4) + ')';
+        if (fx.rays.getAttribute('transform') !== raysTf) fx.rays.setAttribute('transform', raysTf);
+        var artTf = 'scale(' + artScale.toFixed(4) + ')';
+        if (fx.art.getAttribute('transform') !== artTf) fx.art.setAttribute('transform', artTf);
+        var haloTf = 'scale(' + haloScale.toFixed(4) + ')';
+        if (fx.halo.getAttribute('transform') !== haloTf) fx.halo.setAttribute('transform', haloTf);
+        fx.dormant.style.opacity = dormantO.toFixed(3);
+        frameArtScales.push(artScale.toFixed(3));
+        frameRayOps.push(raysO.toFixed(3));
+
+        // 抵达时的两圈扩散光环：半径与不透明度都由时钟直接算（不使用 CSS transform 动画）；done 的最后一帧清掉残留环。
+        if (!R.reduced && !s.done && elapsed >= litMoment) {
+          var b1 = (elapsed - litMoment) / BURST1_MS;
+          if (b1 >= 0 && b1 < 1) {
+            fx.burst1.setAttribute('r', (11 + 50 * easeOutCubic(b1)).toFixed(2));
+            fx.burst1.style.opacity = (b1 < 0.14 ? (b1 / 0.14) * 0.92 : 0.92 * Math.pow(1 - (b1 - 0.14) / 0.86, 1.7)).toFixed(3);
+          } else fx.burst1.style.opacity = '0';
+          var b2 = (elapsed - litMoment - BURST2_DELAY_MS) / BURST2_MS;
+          if (b2 >= 0 && b2 < 1) {
+            fx.burst2.setAttribute('r', (12 + 80 * easeOutCubic(b2)).toFixed(2));
+            fx.burst2.style.opacity = (b2 < 0.16 ? (b2 / 0.16) * 0.62 : 0.62 * Math.pow(1 - (b2 - 0.16) / 0.84, 1.7)).toFixed(3);
+          } else fx.burst2.style.opacity = '0';
+        } else {
+          fx.burst1.style.opacity = '0';
+          fx.burst2.style.opacity = '0';
+        }
+      }
+
+      // r8-waterthread-5 诊断迹线：本帧 elapsed 与六星星体缩放/星芒不透明度；每 24 帧落一次 localStorage。
+      try {
+        splashTrace.push([Math.round(elapsed), frameArtScales.join(' '), frameRayOps.join(' ')]);
+        if (!EMBED && splashTrace.length % 24 === 0) saveSplashTrace();
+      } catch (e) {}
+
+      /* ---- r8 水光丝：5 段主路径。每帧由时钟重算蛇形 path；行进段用 clip 从起点沿直线轴延伸到 p×len，小光珠跟随丝头。 ---- */
+      for (var b = 0; b < beams.length; b++) {
+        var beam = beams[b];
+        var sg = SEGMENTS[b];
+        var start = sg.startMs;
+        var end = sg.endMs;
+        var shouldOn = elapsed >= start;
+        var shouldActive = elapsed >= start && elapsed < end;
+        var shouldDone = elapsed >= end;
+        if (shouldOn !== beam.on) { beam.el.classList.toggle('on', shouldOn); beam.on = shouldOn; }
+        if (shouldActive !== beam.active) { beam.el.classList.toggle('active', shouldActive); beam.active = shouldActive; }
+        if (!shouldOn) continue;
+        var wire = beam.wire;
+        var d = r8WireD(wire, flowMs);
+        if (d !== wire.lastD) {
+          for (var wp = 0; wp < wire.paths.length; wp++) wire.paths[wp].setAttribute('d', d);
+          wire.lastD = d;
+        }
+        var wb = R.reduced ? 1 : (RV.wireBreathBase + RV.wireBreathAmp * Math.sin((flowMs / RV.wireBreathMs) * Math.PI * 2 + b * 1.37));
+        wire.host.style.opacity = wb.toFixed(3);
+        r8UpdateFlows(wire, flowMs);
+        if (shouldDone) {
+          beam.el.classList.add('done');
+          var fullW = wire.len + 2.4;
+          if (beam.cutRect && beam.flowWidth !== fullW) { beam.cutRect.setAttribute('width', fullW.toFixed(2)); beam.flowWidth = fullW; }
+          continue;
+        }
+        beam.el.classList.remove('done');
+        if (!shouldActive) continue;
+        var p = clamp01((elapsed - start) / (end - start));
+        var used = wire.len * p;
+        var newW = used <= 0 ? 0 : used + 0.45;
+        if (beam.cutRect && beam.flowWidth !== newW) { beam.cutRect.setAttribute('width', newW.toFixed(2)); beam.flowWidth = newW; }
+        var lat = r8Lateral(wire, used, flowMs);
+        var hx = wire.x1 + wire.ux * used - wire.uy * lat;
+        var hy = wire.y1 + wire.uy * used + wire.ux * lat;
+        beam.bead.setAttribute('transform', 'translate(' + hx.toFixed(2) + ' ' + hy.toFixed(2) + ')');
+      }
+
+      /* ---- 全亮 / 收束 / 完成 ---- */
+      if (s.allLit) {
+        if (!body.classList.contains('all-lit')) body.classList.add('all-lit');
+        if (R.allLitObservedAt === null) {
+          R.allLitObservedAt = now;
+          R.allLitObservedAtEpoch = Date.now();
+          setData('all-lit-at', R.allLitObservedAtEpoch);
+          setData('all-lit-at-perf', R.allLitObservedAt);
+        }
+        if (s.done && VARIANT !== 'reverse' && R.completedAt === null) {
+          R.completedAt = now;
+          R.completedAtEpoch = Date.now();
+          R.finished = true;
+          body.classList.add('splash-done');
+          setData('completed-at', R.completedAtEpoch);
+          setData('completed-at-perf', R.completedAt);
+          if (backup !== null) { window.clearInterval(backup); backup = null; }
+        }
+      } else if (body.classList.contains('all-lit')) {
+        body.classList.remove('all-lit');
+      }
+      if (VARIANT === 'reverse' && elapsed <= 0) {
+        if (R.completedAt === null) { R.completedAt = now; R.completedAtEpoch = Date.now(); }
+        R.finished = true;
+        body.classList.add('splash-done');
+        if (backup !== null) { window.clearInterval(backup); backup = null; }
+      }
+
+      /* ---- 对外可读的 DOM 状态（只读属性，值变化才写） ---- */
+      setData('phase', s.phase);
+      setData('lit', s.lit);
+      setData('active-segment', s.activeSegment);
+      setData('all-lit', s.allLit ? 'true' : 'false');
+      setData('progress', s.progress.toFixed(3));
+      setData('segment-progress', s.segmentProgress.toFixed(3));
+      setData('elapsed-ms', Math.floor(s.elapsedMs));
+    }
+  }
+
+  /* 星元素按 data-order 排好（0=中心…5=最左） */
+  function byOrder(out, els) {
+    var map = {};
+    for (var i = 0; i < els.length; i++) map[parseInt(els[i].getAttribute('data-order'), 10)] = els[i];
+    for (var k = 0; k < els.length; k++) out.push(map[k]);
+  }
+
+  var starsElsAll = Array.prototype.slice.call(document.querySelectorAll('.star'));
+  byOrder(stars, starsElsAll);
+
+  try {
+    startSplash();
+  } catch (err) {
+    // 任何脚本异常都不能留下空白：退回到静态全亮，并标记 fallback（主进程仍有 did-finish-load 的回退计时）
+    try { console.error('[Kokomi] 启动动画出错，显示静态星图：', err); } catch (e) {}
+    R.mode = 'fallback';
+    R.finished = true;
+    R.completedAt = nowPerf();
+    R.completedAtEpoch = Date.now();
+    try { lightAllStatic(true); } catch (e) {}
+    try {
+      body.classList.add('splash-done');
+      setData('phase', 'fallback');
+      setData('lit', '6');
+      setData('all-lit', 'true');
+      setData('active-segment', '-1');
+      setData('progress', '1.000');
+      setData('segment-progress', '1.000');
+    } catch (e) {}
+  }
+})();
+</script>
+</body>
+</html>

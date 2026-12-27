@@ -1,0 +1,96 @@
+{
+  "name": "kokomi-desktop",
+  "productName": "Kokomi",
+  "version": "0.1.0-alpha.1",
+  "license": "SEE LICENSE IN LICENSE",
+  "private": true,
+  "description": "心海 · Kokomi 桌面版（基于 OpenFish 0.7.4，MITNC-1.0）",
+  "main": "out/main.cjs",
+  "author": "Kokomi",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "app": "node scripts/build.mjs && electron .",
+    "typecheck": "tsc --noEmit -p .",
+    "dist:win": "node scripts/build.mjs --no-web && electron-builder --win --dir --x64 --publish never && node scripts/link-tts-framework.mjs",
+    "dist:win:nsis": "node scripts/build.mjs --no-web && electron-builder --win nsis --x64 --publish never && node scripts/link-tts-framework.mjs",
+    "dist:win:installer": "node scripts/build.mjs --no-web && electron-builder --win nsis --x64 --publish never && node scripts/link-tts-framework.mjs"
+  },
+  "devDependencies": {
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.0"
+  },
+  "build": {
+    "appId": "app.kokomi.desktop",
+    "productName": "Kokomi",
+    "copyright": "Kokomi",
+    "directories": {
+      "output": "../../release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "package.json",
+      "LICENSE",
+      "out/**",
+      "!out/**/*.map",
+      "!out/helper/**",
+      "!out/demo-build/**",
+      "!out/assets/icon.icns",
+      "!out/assets/*.nsh",
+      "!out/assets/*.txt",
+      "!out/assets/7z/**",
+      "!out/assets/7z/**/*",
+      "web/dist/**",
+      "!**/node_modules/**"
+    ],
+    "asar": true,
+    "electronLanguages": [
+      "zh_CN",
+      "zh_TW",
+      "en",
+      "ja"
+    ],
+    "artifactName": "Kokomi-${version}-${os}-${arch}.${ext}",
+    "win": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "artifactName": "Kokomi-${version}-win-${arch}.${ext}",
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "oneClick": true,
+      "allowToChangeInstallationDirectory": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "runAfterFinish": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Kokomi",
+      "uninstallDisplayName": "Kokomi",
+      "installerLanguages": [
+        "zh_CN"
+      ],
+      "multiLanguageInstaller": true,
+      "unicode": true,
+      "deleteAppDataOnUninstall": false,
+      "include": "installer.nsh",
+      "artifactName": "Kokomi-${version}-win-${arch}.${ext}"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    }
+  }
+}

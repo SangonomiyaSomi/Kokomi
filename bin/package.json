@@ -1,0 +1,30 @@
+{
+  "name": "openfish",
+  "version": "0.1.0-alpha.1",
+  "license": "SEE LICENSE IN LICENSE",
+  "private": true,
+  "description": "养一条像人的大肥鱼（或者别的生物）的 personal agent harness",
+  "type": "module",
+  "engines": {
+    "node": "^22.18.0 || >=23.6.0"
+  },
+  "workspaces": [
+    "web"
+  ],
+  "scripts": {
+    "start": "npm run build -w web && node --disable-warning=ExperimentalWarning src/main.ts",
+    "app": "npm --prefix desktop install && npm --prefix desktop run app",
+    "dev": "node --disable-warning=ExperimentalWarning --watch src/main.ts",
+    "dev:web": "npm run dev -w web",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "opencc-js": "^1.4.2",
+    "typescript": "^5.9.0"
+  },
+  "dependencies": {
+    "jpeg-js": "^0.4.4",
+    "qrcode-generator": "^2.0.4"
+  }
+}

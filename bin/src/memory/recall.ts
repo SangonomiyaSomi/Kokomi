@@ -1,0 +1,246 @@
+import type { App, MemoryKind } from '../types.ts'
+import type { Row, Store } from './store.ts'
+import { rowsByIds } from './archive.ts'
+import { makeQuery, scoreDoc, idfFor, type Query } from './search.ts'
+import { fmtDay, relDay, partOfDay, dayStart, textLang } from './time.ts'
+import { toSimplified } from './text.ts'
+import { tFor, tk, type Lang } from '../i18n/index.ts'
+
+const DAY = 86_400_000
+export const RECALL_HEADER = tk('【你想起来的事】（自然地用，用不上就当没想起）')
+const HALF_LIFE: Record<MemoryKind, number> = { profile: 720, relationship: 365, preference: 240, skill: 365, self: 365, event: 45, promise: 30 }
+
+/** Importance after gentle decay: never below 40 % of what it was; using a memory keeps it fresh. Nothing is deleted. */
+export function effective(m: Row, ref: number): number {
+  let half = HALF_LIFE[m.kind] ?? 120
+  let age = (ref - Math.max(m.updatedAt, m.lastUsedAt ?? 0)) / DAY
+  if ((m.kind === 'event' || m.kind === 'promise') && m.eventAt && m.eventAt < ref - 2 * DAY) { half = 10; age = (ref - m.eventAt) / DAY }
+  const decay = 0.4 + 0.6 * Math.pow(0.5, Math.max(0, age) / half)
+  return m.importance * decay + Math.min(1.5, 0.3 * Math.log2(1 + m.useCount)) + (m.pinned ? 20 : 0)
+}
+
+export class Recaller {
+  private app: App
+  private store: Store
+  cohesion: (g: string) => number
+  private userName: () => string
+  private lang: () => Lang
+
+  constructor(app: App, store: Store, cohesion: (g: string) => number, userName: () => string, lang: () => Lang = () => 'zh-CN') {
+    this.app = app; this.store = store; this.cohesion = cohesion; this.userName = userName; this.lang = lang
+  }
+
+  /** The newest moment the memory DB knows about: snapshot depends on the DB only, never on the wall clock. */
+  private refTime(): number {
+    const a = Number((this.store.db.prepare('select max(updated_at) t from mem_item').get() as any).t ?? 0)
+    const b = Number((this.store.db.prepare('select max(end_ts) t from mem_episode').get() as any).t ?? 0)
+    return Math.max(a, b)
+  }
+
+  snapshot(maxTokens: number): string {
+    const ref = this.refTime()
+    const lang = this.lang()
+    const active = this.store.active()
+    const eps = this.store.db.prepare('select n, level, key, start_ts, end_ts, text from mem_episode order by start_ts, n').all() as any[]
+    if (!active.length && !eps.length) { this.store.setMeta('snapshot_ids', '[]'); return '' }
+    const count = (s: string) => this.app.llm.countTokens(s)
+    type Line = { section: number; prio: number; order: number; text: string; id: string }
+    const lines: Line[] = []
+
+    for (const m of active) {
+      const eff = effective(m, ref)
+      let section: number, text = m.text
+      if (m.pinned) section = 0
+      else if ((m.kind === 'promise' || m.kind === 'event') && m.eventAt && m.eventAt >= dayStart(ref)) section = 5
+      else section = { profile: 1, preference: 1, event: 1, relationship: 2, self: 3, skill: 4, promise: 2 }[m.kind]
+      if (section === 5 || ((m.kind === 'event' || m.kind === 'promise') && m.eventAt)) {
+        if (!text.includes(fmtDay(m.eventAt!, ref, false, textLang(text)))) text = tFor(lang, '{day}：{text}', { day: fmtDay(m.eventAt!, ref, true, lang), text })
+      } else if (m.kind === 'event') text += tFor(lang, '（{day}）', { day: fmtDay(m.createdAt, ref, false, lang) })
+      const prev = this.store.predecessors(m.id).at(-1)
+      if (prev && (m.kind === 'profile' || m.kind === 'relationship') && prev.text.length < 30) text += tFor(lang, '（之前：{text}）', { text: prev.text.replace(/^TA/, '') })
+      if (m.eventAt && m.eventAt < ref - 2 * DAY && m.importance <= 2) continue // finished plans
+      const prio = section === 0 ? 1000 + eff : section === 5 ? 300 + eff : eff * 10 + (section === 3 ? 15 : 0)
+      lines.push({ section, prio, order: section === 5 ? m.eventAt! : -eff, text: '- ' + text, id: m.id })
+    }
+
+    // what was talked about lately: chunks of the newest day, days of the last week, weeks of the month before
+    const last = eps.length ? Number(eps.at(-1).end_ts) : 0
+    const days = eps.filter(e => e.level === 1 && Number(e.start_ts) >= dayStart(last) - 7 * DAY)
+    const dayKeys = new Set(days.map(e => e.key))
+    const chunks = eps.filter(e => e.level === 0 && !dayKeys.has(e.key) && Number(e.start_ts) >= dayStart(last) - 2 * DAY).slice(-6)
+    const weeks = eps.filter(e => e.level === 2 && Number(e.end_ts) >= last - 35 * DAY && Number(e.end_ts) < dayStart(last) - 6 * DAY)
+    const epLines = [
+      ...weeks.map(e => ({ e, t: tFor(lang, '{day}那周：{text}', { day: fmtDay(Number(e.start_ts), ref, false, lang), text: e.text }) })),
+      ...days.map(e => ({ e, t: tFor(lang, '{day}：{text}', { day: fmtDay(Number(e.start_ts), ref, true, lang), text: e.text }) })),
+      ...chunks.map(e => ({ e, t: tFor(lang, '{day}{part}：{text}', { day: fmtDay(Number(e.start_ts), ref, true, lang), part: partOfDay(Number(e.start_ts), lang), text: e.text }) })),
+    ]
+    epLines.forEach(({ e, t }, i) => lines.push({ section: 6, prio: 200 + i, order: Number(e.start_ts), text: '- ' + t, id: 'e' + e.n }))
+
+    const titles = [tFor(lang, 'TA特别交代要记住的：'), tFor(lang, '关于TA（{name}）：', { name: this.userName() }), tFor(lang, 'TA身边的人，和你们之间的事：'),
+      tFor(lang, '你自己说过的事（别前后矛盾）：'), tFor(lang, '你学会的：'), tFor(lang, '接下来的事：'), tFor(lang, '最近聊过的：')]
+    const header = tFor(lang, '【长期记忆】下面是你一直记得的事。日期都是绝对日期，今天几号看最新消息末尾的时间。聊到了再自然地用，别一次全倒出来，也别说「根据记忆」。')
+    let budget = maxTokens - count(header) - 20
+    const chosen: Line[] = []
+    const usedSections = new Set<number>()
+    for (const l of [...lines].sort((a, b) => b.prio - a.prio || a.id.localeCompare(b.id))) {
+      const cost = count(l.text) + 1 + (usedSections.has(l.section) ? 0 : count(titles[l.section]) + 1)
+      if (cost > budget) continue
+      budget -= cost
+      usedSections.add(l.section)
+      chosen.push(l)
+    }
+    this.store.setMeta('snapshot_ids', JSON.stringify(chosen.map(l => l.id).sort()))
+    if (!chosen.length) return ''
+    const out = [header]
+    for (let s = 0; s < titles.length; s++) {
+      const ls = chosen.filter(l => l.section === s).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+      if (ls.length) out.push(titles[s], ...ls.map(l => l.text))
+    }
+    return out.join('\n')
+  }
+
+  private bind(segmentId: string, now: number): { ids: Set<string>; boundAt: number } {
+    let r = this.store.db.prepare('select snapshot_ids, bound_at from mem_segment where segment_id=?').get(segmentId) as any
+    if (!r) {
+      r = { snapshot_ids: this.store.meta('snapshot_ids') ?? '[]', bound_at: now }
+      this.store.db.prepare('insert into mem_segment(segment_id, snapshot_ids, bound_at) values(?,?,?)').run(segmentId, r.snapshot_ids, now)
+    }
+    const ids = new Set<string>(JSON.parse(r.snapshot_ids))
+    for (const x of this.store.db.prepare('select item_id from mem_recalled where segment_id=?').all(segmentId) as any[]) ids.add(x.item_id)
+    return { ids, boundAt: Number(r.bound_at) }
+  }
+
+  itemIdf(): (t: string) => number {
+    const n = this.store.items.count()
+    const c = new Map<string, number>()
+    return t => { if (!c.has(t)) c.set(t, idfFor(n, this.store.items.df(t))); return c.get(t)! }
+  }
+
+  /** Active items relevant to q with their match, best first. */
+  search(q: Query, opts: { includeOld?: boolean; min?: number } = {}): { m: Row; score: number; coverage: number; strong: number }[] {
+    const idf = this.itemIdf()
+    const ns = this.store.items.candidates([...q.terms.keys()], 80)
+    const rows = ns.map(n => this.store.byN(n)).filter((m): m is Row => !!m)
+    if (opts.includeOld) {
+      // superseded items are not in the index; find them through their successors
+      for (const m of [...rows]) rows.push(...this.store.predecessors(m.id))
+    }
+    const min = opts.min ?? 0.4
+    // one real word (团子, 芒果) is enough; stray two-character pieces across words are not
+    return rows.map(m => ({ m, ...scoreDoc(q, m.text, idf) }))
+      .filter(x => x.score >= min && (x.strong >= 1 || x.score >= 1.0))
+      .sort((a, b) => b.score - a.score)
+  }
+
+  recall(query: string, segmentId: string, maxTokens: number, now: number): string {
+    if (!query?.trim() || maxTokens <= 0) return ''
+    const seg = this.bind(segmentId, now)
+    const q = makeQuery(query, this.cohesion)
+    const lines: { id: string; text: string; rank: number }[] = []
+
+    const inThisSegment = (m: Row) => {
+      const src = rowsByIds(this.app, m.source)
+      return src.length > 0 && src.every(r => String(r.segment) === segmentId || r.ts >= now - 2 * 3600_000)
+    }
+    const found = this.search(q)
+    const best = found.length ? found[0].score : 0
+    for (const x of found) {
+      const m = x.m
+      if (x.score < best * 0.6) break
+      if (seg.ids.has(m.id) || inThisSegment(m)) continue
+      const rank = x.score * (1 + x.coverage) * (0.7 + 0.03 * Math.min(10, effective(m, now)))
+      lines.push({ id: m.id, text: this.say(m, now), rank })
+    }
+
+    // a plan or date that is due now comes to mind by itself
+    for (const m of this.store.active()) {
+      if (!m.eventAt || (m.kind !== 'event' && m.kind !== 'promise') || seg.ids.has(m.id) || lines.some(l => l.id === m.id)) continue
+      if (m.eventAt >= dayStart(now) - DAY && m.eventAt < dayStart(now) + 2 * DAY && m.importance > 2) lines.push({ id: m.id, text: this.say(m, now), rank: 0.5 })
+    }
+
+    // what you talked about some day: one line at most, when the message points back in time (or nothing else came up)
+    const pointsBack = /昨天|前天|上次|那天|那次|之前|以前|前几天|上周|上个月|还记得|记得吗|聊过|说过|提过|讲过/.test(toSimplified(query)) || // i18n-ok: pattern
+      /\b(?:yesterday|last (?:time|week|month|night)|that (?:day|time)|before|earlier|the other day|remember|we talked|you said|i told you|i said)\b/i.test(query)
+    if (pointsBack || !lines.length) {
+      const eidf = (() => { const n = this.store.episodes.count(); return (t: string) => idfFor(n, this.store.episodes.df(t)) })()
+      const rolled = this.store.db.prepare('select 1 from mem_episode where level=1 and key=?')
+      let best: { id: string; text: string; rank: number } | undefined
+      for (const n of this.store.episodes.candidates([...q.terms.keys()], 30)) {
+        const e = this.store.db.prepare('select n, level, key, start_ts, text from mem_episode where n=?').get(n) as any
+        if (!e || e.level === 2 || seg.ids.has('e' + n)) continue
+        if (e.level === 0 && rolled.get(e.key)) continue // the day line says it already
+        if (Number(e.start_ts) >= now - 2 * 3600_000) continue
+        const s = scoreDoc(q, e.text, eidf)
+        if (s.score < (pointsBack ? 0.9 : 1.6) || s.strong < 1) continue
+        const rank = s.score * 0.5
+        if (!best || rank > best.rank)
+          best = { id: 'e' + n, text: this.talked(Number(e.start_ts), now, e.level === 0, e.text), rank }
+      }
+      if (best) lines.push(best)
+    }
+
+    if (!lines.length) return ''
+    lines.sort((a, b) => b.rank - a.rank)
+    const header = tFor(this.lang(), RECALL_HEADER)
+    let budget = maxTokens - this.app.llm.countTokens(header)
+    const out: typeof lines = []
+    for (const l of lines.slice(0, 4)) {
+      const c = this.app.llm.countTokens(l.text) + 1
+      if (c > budget) continue
+      budget -= c; out.push(l)
+    }
+    if (!out.length) return ''
+    this.store.tx(() => {
+      const st = this.store.db.prepare('insert or ignore into mem_recalled(segment_id, item_id, ts) values(?,?,?)')
+      for (const l of out) st.run(segmentId, l.id, now)
+      this.store.touch(out.filter(l => !l.id.startsWith('e')).map(l => l.id), now)
+    })
+    return [header, ...out.map(l => '- ' + l.text)].join('\n')
+  }
+
+  /** One memory in words for now: 「上周三聊到的：TA……（之前：……）」. */
+  say(m: Row, now: number): string {
+    const lang = this.lang()
+    const src = rowsByIds(this.app, m.source).sort((a, b) => a.ts - b.ts)
+    const when = src.length ? src.at(-1)!.ts : m.updatedAt
+    let t = m.text
+    if (m.eventAt) {
+      const rel = relDay(m.eventAt, now, lang)
+      if (!t.includes(rel) && !t.includes(relDay(m.eventAt, now, textLang(t)))) t += tFor(lang, m.eventAt < dayStart(now) ? tk('（那是{rel}）') : tk('（就是{rel}）'), { rel })
+    }
+    const prev = this.store.predecessors(m.id).at(-1)
+    if (prev && prev.text.length < 30) t += tFor(lang, '（之前：{text}）', { text: prev.text.replace(/^TA/, '') })
+    if (m.kind === 'self') {
+      if (!src.length) {
+        const roomSrc = m.source.find((s) => typeof s === 'string' && s.startsWith('room:'))
+        if (roomSrc) {
+          const roomId = roomSrc.match(/^room:([^:]+):/)?.[1]
+          const roomName = roomId ? this.app.hub?.rooms?.roomName?.(roomId) : undefined
+          return roomName
+            ? tFor(lang, '你{when}在群聊「{room}」说过自己：{text}', { when: relDay(when, now, lang), room: roomName, text: t })
+            : tFor(lang, '你{when}在群聊里说过自己：{text}', { when: relDay(when, now, lang), text: t })
+        }
+      }
+      return tFor(lang, '你{when}说过自己：{text}', { when: relDay(when, now, lang), text: t })
+    }
+    if (!src.length) {
+      const roomSrc = m.source.find((s) => typeof s === 'string' && s.startsWith('room:'))
+      if (roomSrc) {
+        const roomId = roomSrc.match(/^room:([^:]+):/)?.[1]
+        const roomName = roomId ? this.app.hub?.rooms?.roomName?.(roomId) : undefined
+        return roomName
+          ? tFor(lang, '{when}在群聊「{room}」聊到的：{text}', { when: relDay(when, now, lang), room: roomName, text: t })
+          : tFor(lang, '{when}在群聊里聊到的：{text}', { when: relDay(when, now, lang), text: t })
+      }
+      return t
+    }
+    return tFor(lang, '{when}聊到的：{text}', { when: relDay(when, now, lang), text: t })
+  }
+
+  /** 「上周三晚上聊过：……」 */
+  private talked(ts: number, now: number, withPart: boolean, text: string): string {
+    const lang = this.lang()
+    const when = relDay(ts, now, lang)
+    return withPart ? tFor(lang, '{when}{part}聊过：{text}', { when, part: partOfDay(ts, lang), text }) : tFor(lang, '{when}聊过：{text}', { when, text })
+  }
+}

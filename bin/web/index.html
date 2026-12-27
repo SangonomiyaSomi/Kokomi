@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#17306b">
+  <meta name="color-scheme" content="light dark">
+  <script src="/boot.js"></script>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Kokomi">
+  <!-- 第五轮：全站统一字体（游戏同款 GI 中文字体）。文件在 public/fonts/，@font-face 与强制覆盖在 src/fonts.css。
+       字体请求是匿名 CORS 模式，因此 preload 必须带 crossorigin；不内联进 JS/CSS。 -->
+  <link rel="preload" href="/fonts/gi-zh-cn.ttf" as="font" type="font/ttf" crossorigin>
+  <!-- 程序图标为项目原创的抽象图形（深蓝底 + 月牙 + 水纹 + 星点；/art/app-icon/ 下的文件由桌面包构建时生成并随安装包分发）；/art/kokomi/ 下只剩同风格的原创抽象默认头像 avatar.jpg -->
+  <link rel="icon" id="favicon" type="image/png" href="/art/app-icon/favicon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/art/app-icon/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/art/app-icon/icon-512.png">
+  <link rel="icon" href="/art/app-icon/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/art/app-icon/apple-touch-icon.png">
+  <link rel="manifest" id="manifest" href="/manifest.webmanifest">
+  <title>心海 · Kokomi</title>
+</head>
+<body>
+  <div id="root"></div>
+  <noscript>Kokomi 需要打开浏览器的 JavaScript 才能用。 / Kokomi 需要開啟瀏覽器的 JavaScript 才能使用。 / Kokomi needs JavaScript turned on in your browser.</noscript>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

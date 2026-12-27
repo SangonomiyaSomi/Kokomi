@@ -1,0 +1,162 @@
+/* ============================================================================
+ * 第五轮 · 进入主界面时的分时原声问候（WelcomeGreeting.tsx）
+ * 顶部居中的深海蓝玻璃字幕条：左侧一枚星芒徽记，标题（早上好 / 中午好 / 晚上好）+ 游戏原声原文。
+ * 克制、不挡输入/消息（pointer-events: none，无遮罩，非 modal）；浅色/深色/navy 主题下都是这一块深蓝配色。
+ * 时间线：挂载即淡入（.62s）；音频结束后继续停留 1.4s，再用 .6s 淡出（合计约 2s），由 state=fading 驱动。
+ * 字体：全局统一规则已把所有文字强制为 Kokomi UI；这里不再声明 font-family。
+ * ========================================================================== */
+
+.wg-audio { display: none !important; }
+
+.wg-layer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: calc(env(safe-area-inset-top, 0px) + var(--titlebar-inset, 0px) + clamp(12px, 2.2vh, 24px));
+  z-index: 70; /* 高于页面内容/壳拖动条；低于 toasts(120)、弹窗(90+)、语音面板(1200) */
+  display: flex;
+  justify-content: center;
+  padding: 0 14px;
+  box-sizing: border-box;
+  pointer-events: none; /* 不挡输入、按钮、消息、拖动标题栏 */
+  user-select: none;
+  -webkit-user-select: none;
+  color: #e8f6ff;
+}
+
+.wg-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  max-width: min(640px, 100%);
+  box-sizing: border-box;
+  padding: 12px 24px 13px 15px;
+  border-radius: 18px;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 170% at 0% 0%, rgba(91, 212, 255, .24) 0%, rgba(91, 212, 255, 0) 55%),
+    radial-gradient(95% 150% at 100% 110%, rgba(104, 126, 255, .2) 0%, rgba(104, 126, 255, 0) 62%),
+    linear-gradient(135deg, rgba(8, 28, 66, .94) 0%, rgba(10, 40, 88, .93) 52%, rgba(8, 32, 76, .95) 100%);
+  border: 1px solid rgba(142, 224, 255, .36);
+  box-shadow:
+    0 16px 46px rgba(3, 14, 40, .42),
+    0 2px 8px rgba(3, 14, 40, .3),
+    inset 0 1px 0 rgba(214, 245, 255, .22),
+    inset 0 0 28px rgba(89, 196, 255, .09);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  backdrop-filter: blur(12px) saturate(1.15);
+  animation: wg-in .62s cubic-bezier(.2, .72, .22, 1) both;
+}
+
+/* 音频结束后：停留阶段结束 → 淡出（不透明度 + 轻微上移），.6s 后浮层卸载、<audio> 仍保留 */
+.wg-layer[data-greeting-state="fading"] .wg-card {
+  animation: none;
+  opacity: 0;
+  transform: translateY(-7px) scale(.985);
+  transition: opacity .6s ease, transform .6s ease;
+}
+
+/* 右下角的同心水纹（纯 CSS，淡到只作质感；不会变成旧图标或截图） */
+.wg-ripple {
+  position: absolute;
+  right: -44px;
+  bottom: -66px;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: .55;
+  background: repeating-radial-gradient(circle at center, rgba(136, 224, 255, .16) 0 1px, rgba(136, 224, 255, 0) 1px 13px);
+  -webkit-mask-image: radial-gradient(circle at center, #000 0 55%, transparent 78%);
+  mask-image: radial-gradient(circle at center, #000 0 55%, transparent 78%);
+}
+
+.wg-emblem {
+  flex: none;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-top: 1px;
+  color: #a9edff;
+  filter: drop-shadow(0 0 7px rgba(108, 220, 255, .72));
+}
+.wg-emblem svg { display: block; animation: wg-emblem 3.8s ease-in-out infinite alternate; }
+
+.wg-copy {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.wg-title {
+  display: block;
+  font-size: 1.05rem;
+  font-weight: 650;
+  line-height: 1.55;
+  letter-spacing: .1em;
+  color: #fff1cf;
+  text-shadow: 0 0 16px rgba(255, 216, 145, .4);
+}
+.wg-line {
+  display: block;
+  font-size: .9375rem;
+  font-weight: 400;
+  line-height: 1.68;
+  letter-spacing: .015em;
+  color: #e3f3ff;
+  text-shadow: 0 1px 0 rgba(2, 12, 32, .4);
+  overflow-wrap: anywhere;
+}
+
+/* 两枚很淡的星芒点缀（四角星，不是圆徽/命之座图标） */
+.wg-spark {
+  position: absolute;
+  z-index: 1;
+  display: block;
+  background: #eafcff;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  -webkit-clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  pointer-events: none;
+  filter: drop-shadow(0 0 5px rgba(150, 235, 255, .85));
+  animation: wg-twinkle 3.2s ease-in-out infinite alternate;
+}
+.wg-spark-a { top: 8px; right: 15px; width: 9px; height: 9px; opacity: .82; }
+.wg-spark-b { bottom: 10px; left: 54px; width: 6px; height: 6px; opacity: .46; animation-duration: 4.3s; animation-delay: -1.4s; }
+
+@keyframes wg-in {
+  from { opacity: 0; transform: translateY(-9px) scale(.975); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes wg-twinkle {
+  from { opacity: .32; transform: scale(.8) rotate(0deg); }
+  to { opacity: .95; transform: scale(1.08) rotate(14deg); }
+}
+@keyframes wg-emblem {
+  from { opacity: .78; transform: translateY(.6px) scale(.96); }
+  to { opacity: 1; transform: translateY(-1.4px) scale(1.03); }
+}
+
+/* 手机窄屏：更紧凑，原文自然换行，仍然不挡顶部以下的内容 */
+@media (max-width: 560px) {
+  .wg-layer { padding: 0 10px; top: calc(env(safe-area-inset-top, 0px) + var(--titlebar-inset, 0px) + 10px); }
+  .wg-card { gap: 8px; padding: 9px 16px 10px 11px; border-radius: 16px; }
+  .wg-emblem { width: 26px; height: 26px; margin-top: 2px; }
+  .wg-emblem svg { width: 24px; height: 24px; }
+  .wg-title { font-size: .98rem; letter-spacing: .08em; }
+  .wg-line { font-size: .875rem; line-height: 1.62; }
+  .wg-spark-b { display: none; }
+  .wg-ripple { right: -60px; bottom: -80px; opacity: .4; }
+}
+
+/* 尊重「减少动态效果」：不抖动、不闪烁、不位移，只保留不透明度淡入/淡出 */
+@media (prefers-reduced-motion: reduce) {
+  .wg-card { animation: none; opacity: 1; transform: none; }
+  .wg-layer[data-greeting-state="fading"] .wg-card { opacity: 0; transform: none; transition: opacity .6s ease; }
+  .wg-spark, .wg-emblem svg { animation: none; opacity: .8; transform: none; }
+}

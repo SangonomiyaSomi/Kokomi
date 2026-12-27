@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'">
+<style>
+  /* 统一字体：壳页面由 shell://shell/assets/fonts/gi-zh-cn.ttf 加载（shell-pages.ts 白名单 + 本页 CSP font-src 'self'）。 */
+  @font-face { font-family: "Kokomi UI"; src: url("assets/fonts/gi-zh-cn.ttf") format("truetype"); font-style: normal; font-weight: 100 900; font-display: swap; }
+  html, body { margin: 0; height: 40px; overflow: hidden; font: 13px/1 "Kokomi UI", sans-serif; user-select: none; }
+  body { display: flex; align-items: center; gap: 8px; padding: 0 10px; background: #fff7e6; color: #3d2a00; border-bottom: 1px solid #f0d9a8; box-sizing: border-box; }
+  body.idle { background: #f3f4f6; color: #374151; border-color: #e5e7eb; }
+  body.wait { background: #e8f4ff; color: #0b3a66; border-color: #bcdcff; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; flex: none; animation: p 1.6s infinite; }
+  body.idle .dot { background: #9ca3af; animation: none; }
+  body.wait .dot { background: #3b82f6; }
+  @keyframes p { 50% { opacity: .35 } }
+  #msg { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hint { font-weight: 600; }
+  button { font: inherit; padding: 5px 12px; border-radius: 7px; border: 1px solid rgba(0,0,0,.15); background: #fff; color: inherit; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+  button:hover { background: #f9fafb; }
+  button.go { background: #2563eb; border-color: #2563eb; color: #fff; }
+  button.stop { color: #b91c1c; }
+  button.sound { font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+  button.sound.on { background: #0f6d68; border-color: #0f6d68; color: #fff; }
+  button.sound.on:hover { background: #0b5c58; border-color: #0b5c58; }
+  [hidden] { display: none !important; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #3a2a06; color: #fde7b0; border-color: #5a4310; }
+    body.idle { background: #1f1f1f; color: #d4d4d4; border-color: #2e2e2e; }
+    body.wait { background: #0d2742; color: #cfe6ff; border-color: #18406b; }
+    button { background: #2a2a2a; border-color: #444; }
+    button:hover { background: #333; }
+    button.sound.on { background: #f0b65c; border-color: #f0b65c; color: #1e1505; }
+    button.sound.on:hover { background: #f6c67a; border-color: #f6c67a; }
+  }
+</style>
+</head>
+<body class="idle">
+  <span class="dot"></span>
+  <span id="msg"><span id="who">心海</span><span id="what">的浏览器</span> <span id="hint"></span></span>
+  <button id="sound" class="sound" title="点击开启声音" aria-pressed="false">🔇 静音</button>
+  <button id="ok" class="go" hidden>我好了</button>
+  <button id="pause" hidden>暂停</button>
+  <button id="stop" class="stop" hidden>停下</button>
+<script>
+  const $ = (id) => document.getElementById(id)
+  const L10N = {
+    'zh-CN': { idle: '的浏览器（她现在没在用）', paused: '暂停了，等你点「继续」', active: '正在用这个窗口', soundOn: '🔊 有声', soundOff: '🔇 静音', titleOn: '点击静音', titleOff: '点击开启声音', ok: '我好了', pause: '暂停', cont: '继续', stop: '停下' },
+    'zh-TW': { idle: '的瀏覽器（她現在沒在用）', paused: '暫停了，等你點「繼續」', active: '正在用這個視窗', soundOn: '🔊 有聲', soundOff: '🔇 靜音', titleOn: '點擊靜音', titleOff: '點擊開啟聲音', ok: '我好了', pause: '暫停', cont: '繼續', stop: '停下' },
+    en: { idle: "'s browser (idle)", paused: ' paused — click Resume', active: ' is using this window', soundOn: '🔊 Sound On', soundOff: '🔇 Muted', titleOn: 'Click to mute', titleOff: 'Click to unmute', ok: 'Done', pause: 'Pause', cont: 'Resume', stop: 'Stop' },
+    ja: { idle: 'のブラウザ（待機中）', paused: '一時停止中（「再開」で続行）', active: 'がこのウィンドウを使用中', soundOn: '🔊 音声オン', soundOff: '🔇 ミュート', titleOn: 'クリックでミュート', titleOff: 'クリックで音声オン', ok: '完了', pause: '一時停止', cont: '再開', stop: '停止' },
+  }
+  let st = {}
+  $('pause').onclick = () => fishBar.send(st.paused ? 'continue' : 'pause')
+  $('stop').onclick = () => fishBar.send('stop')
+  $('ok').onclick = () => fishBar.send('resume')
+  $('sound').onclick = () => fishBar.send('sound')
+  fishBar.onState((s) => {
+    st = s
+    const L = L10N[s.lang] || L10N['zh-CN']
+    document.body.className = !s.active ? 'idle' : s.waiting ? 'wait' : ''
+    $('who').textContent = s.name
+    $('what').textContent = !s.active ? L.idle : s.paused ? L.paused : L.active
+    $('hint').textContent = s.waiting ? '· ' + s.waiting : ''
+    $('ok').hidden = !s.waiting
+    $('ok').textContent = L.ok
+    $('pause').hidden = !s.active
+    $('pause').textContent = s.paused ? L.cont : L.pause
+    $('stop').hidden = !s.active
+    $('stop').textContent = L.stop
+    const soundBtn = $('sound')
+    soundBtn.classList.toggle('on', !!s.sound)
+    soundBtn.setAttribute('aria-pressed', String(!!s.sound))
+    soundBtn.textContent = s.sound ? L.soundOn : L.soundOff
+    soundBtn.title = s.sound ? L.titleOn : L.titleOff
+  })
+</script>
+</body>
+</html>

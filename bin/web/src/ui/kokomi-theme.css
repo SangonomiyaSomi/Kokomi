@@ -1,0 +1,36 @@
+/* Kokomi palette: sea-glass accents turned coral-pink, still readable in light, dark and navy rooms.
+   Imported after styles.css so the same tokens simply point at her colours. */
+:root:not([data-theme]), [data-theme="light"] {
+  --accent: #b23a68;
+  --accent-hover: #982d57;
+  --accent-ink: #ffffff;
+  --accent-text: #972b55;
+  --accent-soft: #fbe7ef;
+  --bubble-pet: #fff3f8;
+  --bubble-pet-line: #f7dbe8;
+  --bubble-user: #e3f1ff;
+  --bubble-user-text: #16284a;
+  --mark: #f9dce9;
+  --glow: rgba(230, 120, 160, .22);
+}
+
+[data-theme="dark"] {
+  --accent: #ffa3c0;
+  --accent-hover: #ffbacc;
+  --accent-ink: #351223;
+  --accent-text: #ffb6cd;
+  --accent-soft: #3a2232;
+  --bubble-pet: #2c242a;
+  --bubble-user: #263c60;
+  --bubble-user-text: #eef6ff;
+}
+
+[data-theme="navy"] {
+  --accent: #ffa3c0;
+  --accent-hover: #ffbacc;
+  --accent-ink: #2c1024;
+  --accent-text: #ffb8cf;
+  --accent-soft: #22325e;
+  --bubble-pet: #162c60;
+  --bubble-user: #294f99;
+}

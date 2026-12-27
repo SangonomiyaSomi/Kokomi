@@ -1,0 +1,337 @@
+@font-face {
+  font-family: "Kokomi UI";
+  src: url("/fonts/gi-zh-cn.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* 心海安装/卸载引导页（WebView2 透明窗口）：与 Electron 启动页共用 constellation-splash.css 的星轨；本文件只做
+ * 透明背景适配、静止态（全灭/全亮）与卸载反向熄灭动画、字幕按钮与同风格选项弹层。 */
+
+html, body, #root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  overflow: hidden;
+}
+
+.guide-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-family: "Kokomi UI", "Segoe UI Emoji", "Segoe UI Symbol", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  color: #e6f4ff;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity .62s ease;
+  opacity: 1;
+}
+.guide-root.guide-closing { opacity: 0; }
+
+/* ---------- 星轨舞台：透明背景（不要深蓝底、不要星空点、不要组件自带字幕） ---------- */
+.guide-scene { position: absolute; inset: 0; z-index: 0; }
+.guide-scene .cs-splash {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  z-index: 0;
+}
+.guide-scene .cs-caption { display: none !important; }
+.guide-scene .cs-stage { z-index: 1; }
+/* 透明背景上给水纹/暗底线一点对比，仍保持通透 */
+.guide-scene .cs-rail { stroke: rgba(150, 205, 255, .22); }
+
+/* ---------- 安装初始：全灭静态（六颗小光点 + 暗底连线，没有任何星辉/光束） ---------- */
+.guide-idle .cs-splash *,
+.guide-idle .cs-splash *::before,
+.guide-idle .cs-splash *::after {
+  animation: none !important;
+  transition: none !important;
+}
+.guide-idle .cs-splash .cs-star-bloom { opacity: 0 !important; transform: scale(.06) !important; }
+.guide-idle .cs-splash .cs-star-ember { opacity: .84 !important; }
+.guide-idle .cs-splash .cs-beam-line { stroke-dashoffset: 1 !important; }
+.guide-idle .cs-splash .cs-beam-head { opacity: 0 !important; }
+.guide-idle .cs-splash .cs-beam-stream { opacity: 0 !important; }
+.guide-idle .cs-splash .cs-finale-glow,
+.guide-idle .cs-splash .cs-finale-ring { opacity: 0 !important; }
+.guide-idle .cs-splash .cs-watermark { opacity: .14 !important; }
+
+/* ---------- 卸载初始：全亮静态（与启动动画结束态一致：六星全亮、五条主丝、流光静止） ---------- */
+.guide-lit .cs-splash *,
+.guide-lit .cs-splash *::before,
+.guide-lit .cs-splash *::after {
+  animation: none !important;
+  transition: none !important;
+}
+.guide-lit .cs-splash .cs-star-bloom { opacity: 1 !important; transform: none !important; }
+.guide-lit .cs-splash .cs-star-ember { opacity: 0 !important; }
+.guide-lit .cs-splash .cs-star-rays { opacity: .92 !important; transform: none !important; }
+.guide-lit .cs-splash .cs-beam-line { stroke-dashoffset: 0 !important; }
+.guide-lit .cs-splash .cs-beam-head { opacity: 0 !important; }
+.guide-lit .cs-splash .cs-beam-stream { opacity: 1 !important; animation: none !important; }
+.guide-lit .cs-splash .cs-watermark { opacity: .44 !important; }
+.guide-lit .cs-splash .cs-finale-glow { opacity: .32 !important; transform: none !important; }
+.guide-lit .cs-splash .cs-finale-ring { opacity: 0 !important; }
+
+/* ---------- 卸载反向动画：与正向相反，从最左（最后点亮）依次向左/中心熄灭并回缩，约 10.7s ----------
+ * 复用同一个 ConstellationSplash；只覆盖 animation 为反向关键帧。
+ * 星 bloom：left(9500)→0ms，bottom(7600)→1900，right(5700)→3800，top(3800)→5700，innerLeft(1900)→7600，center(0)→9500；
+ * 每颗 0.5s 由满亮缩回 0.06 并淡出，小光点重新出现。光束描线从终点向起点回缩（9500-arrive 的延迟）。 */
+.guide-reverse .cs-splash *,
+.guide-reverse .cs-splash *::before,
+.guide-reverse .cs-splash *::after {
+  transition: none !important;
+}
+.guide-reverse .cs-splash .cs-watermark { animation: none !important; opacity: .18 !important; }
+.guide-reverse .cs-splash .cs-stars-near,
+.guide-reverse .cs-splash .cs-stars-near::after { animation: none !important; display: none !important; }
+.guide-reverse .cs-splash .cs-star-bloom {
+  opacity: 1;
+  transform: none;
+  animation: gr-star-out var(--cs-rays-light-ms, 500ms) cubic-bezier(.65, 0, .35, 1) calc(var(--cs-reverse-base, 9500ms) - var(--cs-on, 0ms)) both !important;
+}
+@keyframes gr-star-out {
+  0% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(.06); }
+}
+.guide-reverse .cs-splash .cs-star-ember {
+  opacity: 0;
+  animation: gr-ember-in var(--cs-intro, 300ms) ease-out calc(var(--cs-reverse-base, 9500ms) - var(--cs-on, 0ms)) both !important;
+}
+@keyframes gr-ember-in { 0% { opacity: 0; } 100% { opacity: .84; } }
+.guide-reverse .cs-splash .cs-star-aura,
+.guide-reverse .cs-splash .cs-star-halo,
+.guide-reverse .cs-splash .cs-star-hot,
+.guide-reverse .cs-splash .cs-star-rays { animation: none !important; opacity: .92 !important; transform: none !important; }
+.guide-reverse .cs-splash .cs-star-wash { opacity: 1; }
+.guide-reverse .cs-splash .cs-beam-silk { animation: none !important; transform: none !important; }
+.guide-reverse .cs-splash .cs-beam-head { animation: none !important; opacity: 0 !important; }
+.guide-reverse .cs-splash .cs-beam-stream { animation: none !important; opacity: 0 !important; }
+.guide-reverse .cs-splash .cs-beam-haze {
+  animation: gr-beam-undraw var(--cs-flight-ms, 1900ms) linear calc(var(--cs-reverse-base, 9500ms) - var(--cs-arrive, 1900ms)) both !important;
+  opacity: .18 !important;
+}
+.guide-reverse .cs-splash .cs-beam-glow {
+  animation: gr-beam-undraw var(--cs-flight-ms, 1900ms) linear calc(var(--cs-reverse-base, 9500ms) - var(--cs-arrive, 1900ms)) both !important;
+  opacity: .4 !important;
+}
+.guide-reverse .cs-splash .cs-beam-mid {
+  animation: gr-beam-undraw var(--cs-flight-ms, 1900ms) linear calc(var(--cs-reverse-base, 9500ms) - var(--cs-arrive, 1900ms)) both !important;
+  opacity: .9 !important;
+}
+.guide-reverse .cs-splash .cs-beam-core {
+  animation: gr-beam-undraw var(--cs-flight-ms, 1900ms) linear calc(var(--cs-reverse-base, 9500ms) - var(--cs-arrive, 1900ms)) both !important;
+  opacity: 1 !important;
+}
+@keyframes gr-beam-undraw {
+  0% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: 1; }
+}
+.guide-reverse .cs-splash .cs-finale-glow,
+.guide-reverse .cs-splash .cs-finale-ring { animation: none !important; opacity: 0 !important; }
+
+/* ---------- 底部：字幕（透明玻璃胶囊）、等待省略点、选项弹层与按钮（自定义样式，非原生弹窗） ---------- */
+.guide-foot {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  bottom: clamp(20px, 4.4vh, 48px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  pointer-events: none;
+}
+.guide-foot > * { pointer-events: auto; }
+
+.guide-caption {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: clamp(.92rem, .82rem + .42vmin, 1.08rem);
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: .24em;
+  text-indent: .24em;
+  color: #d6ebff;
+  background: none;
+  box-shadow: none;
+  text-shadow: 0 0 10px rgba(112, 200, 255, .62), 0 0 28px rgba(60, 140, 255, .42);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  font-family: inherit;
+  -webkit-font-smoothing: antialiased;
+}
+.guide-caption::before, .guide-caption::after {
+  content: ''; display: inline-block; vertical-align: middle; width: clamp(18px, 4vw, 52px); height: 1px;
+  margin: 0 .7em 0 .45em; background: linear-gradient(90deg, rgba(130, 205, 255, 0), rgba(130, 205, 255, .65));
+}
+.guide-caption::after { margin: 0 .45em 0 .7em; background: linear-gradient(90deg, rgba(130, 205, 255, .65), rgba(130, 205, 255, 0)); }
+
+.guide-caption-btn {
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-indent: inherit;
+  text-shadow: inherit;
+  transition: filter .28s ease, transform .28s ease;
+}
+.guide-caption-btn:hover,
+.guide-caption-btn:focus-visible { outline: none; filter: brightness(1.12); }
+.guide-caption-btn:active { transform: scale(.985); }
+.guide-caption-wait { animation: guide-wait-breathe 2.4s ease-in-out infinite alternate; }
+@keyframes guide-wait-breathe { from { opacity: .72; } to { opacity: .95; } }
+
+.guide-dots { display: flex; gap: 9px; align-items: center; justify-content: center; height: 6px; }
+.guide-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #9fe0ff;
+  box-shadow: 0 0 10px rgba(120, 210, 255, .9);
+  animation: guide-dot 1.25s ease-in-out infinite;
+}
+.guide-dots i:nth-child(2) { animation-delay: .18s; }
+.guide-dots i:nth-child(3) { animation-delay: .36s; }
+@keyframes guide-dot {
+  0%, 100% { opacity: .25; transform: translateY(0) scale(.85); }
+  40% { opacity: 1; transform: translateY(-3px) scale(1); }
+}
+
+/* 同风格选项弹层：深蓝玻璃卡 + 星辉描边 + 青蓝主按钮 */
+.guide-choices {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 30px 22px;
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse 90% 120% at 50% 0%, rgba(72, 150, 255, .20), rgba(10, 28, 66, 0) 70%),
+    linear-gradient(180deg, rgba(9, 26, 60, .90), rgba(3, 10, 28, .94));
+  border: 1px solid rgba(140, 212, 255, .40);
+  box-shadow: 0 0 0 1px rgba(40, 100, 200, .18), 0 0 46px rgba(40, 120, 255, .34), 0 18px 44px rgba(0, 0, 0, .55), inset 0 0 26px rgba(90, 180, 255, .10);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: guide-card-in .34s cubic-bezier(.2, .8, .2, 1) both;
+}
+@keyframes guide-card-in {
+  from { opacity: 0; transform: translateY(10px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.guide-ask {
+  margin: 0;
+  font-size: .96rem;
+  letter-spacing: .22em;
+  text-indent: .22em;
+  color: #b9dcff;
+  text-shadow: 0 0 14px rgba(90, 180, 255, .45);
+}
+.guide-choice-row { display: flex; gap: 18px; align-items: center; justify-content: center; }
+.guide-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 148px;
+  padding: 12px 30px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 1.0rem;
+  font-weight: 600;
+  letter-spacing: .16em;
+  text-indent: .16em;
+  line-height: 1.5;
+  cursor: pointer;
+  color: #eaf8ff;
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease, background .22s ease;
+}
+.guide-btn:hover { transform: translateY(-2px); }
+.guide-btn:active { transform: translateY(0) scale(.98); }
+.guide-btn:focus-visible { outline: 2px solid rgba(190, 240, 255, .95); outline-offset: 3px; }
+.guide-btn.primary {
+  color: #03213c;
+  border: 1px solid rgba(220, 248, 255, .92);
+  background: linear-gradient(180deg, #d9f7ff 0%, #8fe3ff 42%, #45b9ff 100%);
+  box-shadow: 0 0 26px rgba(100, 210, 255, .62), 0 0 60px rgba(50, 150, 255, .30), inset 0 1px 0 rgba(255, 255, 255, .75), inset 0 -6px 12px rgba(20, 90, 180, .35);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .45);
+}
+.guide-btn.primary:hover {
+  box-shadow: 0 0 34px rgba(130, 225, 255, .82), 0 0 76px rgba(60, 160, 255, .42), inset 0 1px 0 rgba(255, 255, 255, .8), inset 0 -6px 12px rgba(20, 90, 180, .32);
+}
+.guide-btn.ghost {
+  color: #cfe6ff;
+  border: 1px solid rgba(140, 200, 255, .42);
+  background: linear-gradient(180deg, rgba(16, 38, 80, .72), rgba(6, 16, 38, .80));
+  box-shadow: 0 0 18px rgba(40, 110, 220, .25), inset 0 0 14px rgba(90, 170, 255, .07);
+}
+.guide-btn.ghost:hover {
+  border-color: rgba(170, 225, 255, .75);
+  background: linear-gradient(180deg, rgba(22, 52, 104, .82), rgba(8, 22, 50, .86));
+  box-shadow: 0 0 26px rgba(70, 160, 255, .40), inset 0 0 16px rgba(100, 190, 255, .12);
+}
+
+/* 系统开启“减少动态效果”时：停掉正向/反向的长时间星轨动画，直接呈现可交互的静态引导（仍保留按钮与文案）。 */
+
+/* transparent guide window: hide the large constellation watermark, keep only stars/beams/bloom */
+/* ===== v4: the guide ALWAYS plays its one-shot constellation animation =====
+ * (v3 regressed when WebView2 reported prefers-reduced-motion: reduce: the removed @media block forced every star
+ *  to full opacity with animation:none, so both the install and uninstall star-tracks were static.) */
+.guide-reverse .cs-star[data-star="left"] .cs-star-bloom,
+.guide-reverse .cs-star[data-star="left"] .cs-star-ember { animation-delay: 0ms !important; }
+.guide-reverse .cs-star[data-star="bottom"] .cs-star-bloom,
+.guide-reverse .cs-star[data-star="bottom"] .cs-star-ember { animation-delay: 1900ms !important; }
+.guide-reverse .cs-star[data-star="right"] .cs-star-bloom,
+.guide-reverse .cs-star[data-star="right"] .cs-star-ember { animation-delay: 3800ms !important; }
+.guide-reverse .cs-star[data-star="top"] .cs-star-bloom,
+.guide-reverse .cs-star[data-star="top"] .cs-star-ember { animation-delay: 5700ms !important; }
+.guide-reverse .cs-star[data-star="innerLeft"] .cs-star-bloom,
+.guide-reverse .cs-star[data-star="innerLeft"] .cs-star-ember { animation-delay: 7600ms !important; }
+.guide-reverse .cs-star[data-star="center"] .cs-star-bloom,
+.guide-reverse .cs-star[data-star="center"] .cs-star-ember { animation-delay: 9500ms !important; }
+.guide-reverse .cs-beam[data-segment="4"] .cs-beam-haze,
+.guide-reverse .cs-beam[data-segment="4"] .cs-beam-glow,
+.guide-reverse .cs-beam[data-segment="4"] .cs-beam-mid,
+.guide-reverse .cs-beam[data-segment="4"] .cs-beam-core { animation-delay: 0ms !important; }
+.guide-reverse .cs-beam[data-segment="3"] .cs-beam-haze,
+.guide-reverse .cs-beam[data-segment="3"] .cs-beam-glow,
+.guide-reverse .cs-beam[data-segment="3"] .cs-beam-mid,
+.guide-reverse .cs-beam[data-segment="3"] .cs-beam-core { animation-delay: 1900ms !important; }
+.guide-reverse .cs-beam[data-segment="2"] .cs-beam-haze,
+.guide-reverse .cs-beam[data-segment="2"] .cs-beam-glow,
+.guide-reverse .cs-beam[data-segment="2"] .cs-beam-mid,
+.guide-reverse .cs-beam[data-segment="2"] .cs-beam-core { animation-delay: 3800ms !important; }
+.guide-reverse .cs-beam[data-segment="1"] .cs-beam-haze,
+.guide-reverse .cs-beam[data-segment="1"] .cs-beam-glow,
+.guide-reverse .cs-beam[data-segment="1"] .cs-beam-mid,
+.guide-reverse .cs-beam[data-segment="1"] .cs-beam-core { animation-delay: 5700ms !important; }
+.guide-reverse .cs-beam[data-segment="0"] .cs-beam-haze,
+.guide-reverse .cs-beam[data-segment="0"] .cs-beam-glow,
+.guide-reverse .cs-beam[data-segment="0"] .cs-beam-mid,
+.guide-reverse .cs-beam[data-segment="0"] .cs-beam-core { animation-delay: 7600ms !important; }
+/* v6: guide uses the EXACT same caption look as the normal React splash (no pill/no dots). */
+.guide-dots { display: none !important; }
+
+/* v6: reverse animation — dark rails fade in sync as each beam retracts from the last star back to the center. */
+.guide-reverse .cs-splash .cs-rail {
+  animation: gr-rail-out 700ms ease-out both !important;
+}
+@keyframes gr-rail-out { from { opacity: .17; } to { opacity: 0; } }
+.guide-reverse .cs-rail[data-segment="4"] { animation-delay: 0ms !important; }
+.guide-reverse .cs-rail[data-segment="3"] { animation-delay: 1900ms !important; }
+.guide-reverse .cs-rail[data-segment="2"] { animation-delay: 3800ms !important; }
+.guide-reverse .cs-rail[data-segment="1"] { animation-delay: 5700ms !important; }
+.guide-reverse .cs-rail[data-segment="0"] { animation-delay: 7600ms !important; }

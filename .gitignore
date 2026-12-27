@@ -1,0 +1,51 @@
+# dependencies and build outputs
+node_modules/
+bin/web/dist/
+bin/web/guide-dist/
+bin/desktop/out/
+bin/desktop/web/
+bin/desktop/release/
+bin/desktop/release-installtest/
+release/
+release-installtest/
+bin/tts-framework/
+bin/kokomi-home*/
+bin/kokomi-workspace/
+bin/kokomi-data/
+bin/desktop-shell/
+bin/logs/
+bin/backups/
+bin/backup/
+bin/kokomi-browser/
+bin/dev-home/
+bin/dev-workspace/
+bin/dev-test-home/
+bin/Kokomi.lnk
+bin/setup/init-server.log
+
+# local runtime / caches
+runtime/
+cache/
+artifacts/
+third_party/
+__pycache__/
+*.py[cod]
+*.tsbuildinfo
+*.log
+*.pid
+*.tmp
+*.bak
+
+# local configuration and secrets
+.env
+.env.*
+*.local.toml
+*.local.yaml
+*.local.yml
+config/local.*
+
+# editor and system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

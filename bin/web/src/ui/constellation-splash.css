@@ -1,0 +1,451 @@
+/* ============================================================================
+ * 第六轮 · 心海启动画面（React，浏览器直连 / 无桌面壳时使用；桌面壳已播过星轨时不挂载本组件）
+ *
+ * 与参考图「命之座 完整.png」相同的点亮效果：深蓝星空 + 极淡水纹线稿底纹；只有星点、流动光带与连线。
+ * 六颗星用 SVG 绘制：未点亮是冰蓝小光点（.cs-star-ember），点亮后绽开"大星辉"：纯白热核 r15（.cs-star-hot）
+ *   + 不透的内晕/遮线层 r130（.cs-star-wash）+ 中层亮青光团 r134（.cs-star-halo）+ 外层宽光晕 r236（.cs-star-aura）
+ *   + 加宽提亮的十字长芒（横 ±340 / 纵 ±276）与斜向短芒（±180 / ±172）（.cs-star-ray / .cs-star-oblique）。
+ * 五段光束从当前星心射向下一颗：外辉宽带 72 / 青蓝过渡光 26 / 主光带 10 / 白热芯 3.4 沿同一条线同步描出（.cs-beam-line），
+ *   描边为 per-beam 两端渐隐渐变；行进中有明暗呼吸 + 更大的亮头（r90 光斑 + r22 白核）+ 尾焰/火星丝（.cs-beam-wake / .cs-wake-*）；
+ *   抵达后三层光纹（.cs-beam-stream：surge / ribbon / filament）沿整段持续流动。
+ *
+ * 时间线（唯一来源：constellationTimeline.ts；组件将常量写入下面的 CSS 变量）：
+ *   --cs-lead-ms    400ms    中心星渐亮
+ *   --cs-beam-ms    1900ms   命座点亮间隔（保留旧名；逐束行进用 --cs-flight-ms：首段 1500ms、其余 1900ms）
+ *   --cs-tail-ms    700ms    第 6 颗完全点亮后的收束（10000→10700ms）
+ *   --cs-total-ms   10700ms  总时长（水纹底纹的提亮也按它推进）
+ *   --cs-finale-at  10000ms  收束开始（第 6 颗 9500ms 开始、500ms 完全点亮后）
+ *   每颗星内联 --cs-on（点亮时刻）/ --cs-intro（点亮动画时长 300ms；中心星 400ms）。
+ *   每段光束内联 --cs-delay（发射时刻）/ --cs-dx --cs-dy（到头部的位移，SVG 用户单位）。
+ *
+ * 绝不使用旧版 01..06 图标 / 圆徽 / 命之座名字；素材只用 motif-lg.png 这一张透明底水纹整体线稿（与星点同原图坐标）。
+ * 性能：全部是 SVG/CSS 动画（stroke-dashoffset / opacity / transform），不做逐帧 JS、不用大范围 blur 或 SVG 高斯滤镜；
+ *   唯一的重绘负担是 6 个 r15 白核圆上的两层小半径 drop-shadow（静态属性，不逐帧重算）。
+ * 无障碍：prefers-reduced-motion 不停止启动星轨（六颗仍逐颗点亮、约 10.7s 收束并进入应用/首次引导）；其它界面仍遵循减少动画。
+ *         App 仍保持约 10.7s 的总时序后才进入主界面（总时长不变）。
+ * ========================================================================== */
+
+.cs-splash {
+  /* 回退默认值必须与 constellationTimeline.ts 的导出常量一致（组件会用内联 style 写入同样的值）。 */
+  --cs-lead-ms: 400ms;
+  --cs-beam-ms: 1900ms;
+  --cs-flight-ms: 1900ms;
+  --cs-tail-ms: 700ms;
+  --cs-total-ms: 10700ms;
+  --cs-finale-at: 10000ms;
+  --cs-rays-light-ms: 500ms;
+  --cs-rays-scale-from: .06;
+  --cs-bloom-scale-from: .04;
+
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  box-sizing: border-box;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  color: #d9ecff;
+  /* 深夜的靛蓝在上方中央透出一点光，四角与底边沉入墨色（旧版同一套深蓝夜空；splash 不随 light/dark/navy 主题变） */
+  background-color: #02060f;
+  background-image:
+    radial-gradient(ellipse 88% 62% at 50% 40%, rgba(40, 104, 190, .5) 0%, rgba(21, 58, 124, .34) 34%, rgba(8, 22, 52, 0) 70%),
+    radial-gradient(ellipse 52% 40% at 76% 18%, rgba(80, 80, 194, .17) 0%, rgba(40, 60, 160, 0) 72%),
+    radial-gradient(ellipse 48% 38% at 16% 82%, rgba(20, 122, 172, .14) 0%, rgba(16, 70, 120, 0) 72%),
+    linear-gradient(180deg, #07142f 0%, #040c21 45%, #02060f 100%);
+}
+
+/* ---------- 夜空：三层很远的星点 + 一层很淡的星云雾（与旧版一致；只有星点，没有图标） ---------- */
+.cs-sky { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.cs-stars { position: absolute; top: 0; left: 0; display: block; border-radius: 50%; background: transparent; }
+
+/* 远星：细小、安静、不闪（1.5px 的点，位置用 vw / vh，任何视口都铺满） */
+.cs-stars-far {
+  width: 1.5px; height: 1.5px; opacity: .86;
+  box-shadow:
+    2vw 6vh 0 0 rgba(205, 228, 255, .62), 5vw 21vh 0 0 rgba(205, 228, 255, .42), 8vw 12vh 0 .6px rgba(220, 238, 255, .7),
+    11vw 34vh 0 0 rgba(200, 225, 255, .36), 14vw 7vh 0 0 rgba(215, 235, 255, .66), 17vw 47vh 0 .5px rgba(200, 225, 255, .45),
+    20vw 18vh 0 0 rgba(205, 228, 255, .55), 24vw 3vh 0 0 rgba(205, 228, 255, .4), 27vw 29vh 0 .8px rgba(225, 240, 255, .62),
+    31vw 8vh 0 0 rgba(205, 228, 255, .38), 35vw 45vh 0 0 rgba(200, 225, 255, .3), 38vw 20vh 0 .6px rgba(220, 238, 255, .5),
+    43vw 5vh 0 0 rgba(205, 228, 255, .6), 47vw 36vh 0 0 rgba(205, 228, 255, .32), 52vw 4vh 0 .7px rgba(225, 240, 255, .66),
+    56vw 15vh 0 0 rgba(205, 228, 255, .46), 60vw 28vh 0 0 rgba(200, 225, 255, .34), 64vw 6vh 0 0 rgba(215, 235, 255, .58),
+    69vw 19vh 0 .5px rgba(220, 238, 255, .48), 73vw 41vh 0 0 rgba(205, 228, 255, .3), 77vw 8vh 0 0 rgba(205, 228, 255, .55),
+    80vw 24vh 0 .6px rgba(220, 238, 255, .56), 84vw 14vh 0 0 rgba(215, 235, 255, .36), 88vw 31vh 0 0 rgba(200, 225, 255, .4),
+    92vw 9vh 0 .5px rgba(220, 238, 255, .62), 96vw 22vh 0 0 rgba(205, 228, 255, .45), 3vw 46vh 0 0 rgba(200, 225, 255, .34),
+    6vw 63vh 0 .5px rgba(210, 232, 255, .42), 10vw 78vh 0 0 rgba(200, 225, 255, .34), 15vw 58vh 0 0 rgba(205, 228, 255, .28),
+    22vw 70vh 0 .5px rgba(210, 232, 255, .36), 29vw 84vh 0 0 rgba(200, 225, 255, .38), 34vw 60vh 0 0 rgba(200, 225, 255, .28),
+    41vw 75vh 0 .6px rgba(215, 235, 255, .4), 48vw 52vh 0 0 rgba(200, 225, 255, .24), 55vw 66vh 0 0 rgba(205, 228, 255, .36),
+    62vw 82vh 0 .5px rgba(215, 235, 255, .42), 68vw 57vh 0 0 rgba(200, 225, 255, .3), 75vw 72vh 0 0 rgba(205, 228, 255, .36),
+    82vw 64vh 0 .5px rgba(215, 235, 255, .32), 86vw 86vh 0 0 rgba(200, 225, 255, .4), 91vw 54vh 0 0 rgba(205, 228, 255, .34),
+    95vw 77vh 0 0 rgba(210, 232, 255, .42), 98vw 44vh 0 0 rgba(200, 225, 255, .3), 12vw 92vh 0 0 rgba(205, 228, 255, .36),
+    30vw 48vh 0 0 rgba(200, 225, 255, .26), 71vw 93vh 0 0 rgba(205, 228, 255, .34), 45vw 92vh 0 0 rgba(200, 225, 255, .32);
+}
+
+/* 中星：2px、稍带冰蓝，不闪 */
+.cs-stars-mid {
+  width: 2px; height: 2px; opacity: .82;
+  box-shadow:
+    7vw 27vh 0 .3px rgba(150, 215, 255, .6), 13vw 15vh 0 .3px rgba(170, 225, 255, .5), 22vw 11vh 0 .3px rgba(160, 220, 255, .5),
+    33vw 24vh 0 .4px rgba(180, 230, 255, .55), 49vw 12vh 0 .3px rgba(150, 215, 255, .55), 58vw 40vh 0 .4px rgba(160, 225, 255, .45),
+    66vw 17vh 0 .3px rgba(170, 225, 255, .55), 79vw 36vh 0 .4px rgba(160, 220, 255, .5), 87vw 19vh 0 .3px rgba(180, 230, 255, .55),
+    94vw 41vh 0 .3px rgba(150, 215, 255, .5), 25vw 88vh 0 .3px rgba(160, 220, 255, .45), 70vw 89vh 0 .3px rgba(160, 220, 255, .45),
+    4vw 84vh 0 .3px rgba(170, 225, 255, .45), 97vw 62vh 0 .3px rgba(160, 220, 255, .45);
+}
+
+/* 亮星：几颗稍大、带一点微光，缓慢明灭（两层错开相位；只是背景星点的呼吸，不闪烁刺眼） */
+.cs-stars-near {
+  width: 2.4px; height: 2.4px; opacity: .9;
+  filter: drop-shadow(0 0 3px rgba(150, 215, 255, .85));
+  box-shadow:
+    4vw 9vh 0 0 rgba(236, 247, 255, .95), 18vw 25vh 0 .6px rgba(200, 236, 255, .9), 40vw 12vh 0 0 rgba(236, 247, 255, .92),
+    63vw 22vh 0 .5px rgba(200, 236, 255, .9), 81vw 6vh 0 0 rgba(236, 247, 255, .95), 91vw 64vh 0 .5px rgba(200, 236, 255, .88),
+    8vw 69vh 0 0 rgba(236, 247, 255, .9);
+  animation: cs-twinkle 5.6s ease-in-out infinite alternate;
+}
+.cs-stars-near::after {
+  content: ''; position: absolute; top: 0; left: 0; width: 1.8px; height: 1.8px; border-radius: 50%; background: transparent;
+  box-shadow:
+    22vw 4vh 0 0 rgba(220, 242, 255, .9), 36vw 35vh 0 .4px rgba(190, 230, 255, .86), 54vw 9vh 0 0 rgba(236, 247, 255, .9),
+    74vw 12vh 0 .5px rgba(200, 236, 255, .9), 89vw 47vh 0 0 rgba(236, 247, 255, .88), 96vw 12vh 0 .3px rgba(200, 236, 255, .85),
+    14vw 48vh 0 .3px rgba(200, 236, 255, .85), 78vw 78vh 0 0 rgba(236, 247, 255, .86), 3vw 30vh 0 0 rgba(220, 242, 255, .82);
+  animation: cs-twinkle 7.4s ease-in-out -3.1s infinite alternate;
+}
+@keyframes cs-twinkle { from { opacity: .42; } to { opacity: 1; } }
+
+.cs-haze {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 62% 26% at 52% 24%, rgba(80, 150, 255, .1), transparent 70%),
+    radial-gradient(ellipse 46% 20% at 46% 78%, rgba(70, 190, 220, .06), transparent 70%),
+    radial-gradient(ellipse 30% 24% at 82% 70%, rgba(150, 90, 220, .05), transparent 70%);
+  mix-blend-mode: screen;
+}
+
+/* ---------- 舞台：铺满窗口的 SVG，viewBox 固定为原图坐标系里的正方形，meet 等比适配、不拉伸 ---------- */
+.cs-stage { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.cs-map { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* 整体水纹线稿底纹：初始很淡，随六星点亮缓慢提亮，最终稳定在 .44（仅在 boot 晚于 10.7s 时能看到稳定态） */
+.cs-watermark {
+  opacity: .18;
+  mix-blend-mode: screen;
+  animation: cs-watermark-rise var(--cs-total-ms) linear both;
+}
+@keyframes cs-watermark-rise {
+  0% { opacity: .16; }
+  30% { opacity: .24; }
+  70% { opacity: .3; }
+  100% { opacity: .44; }
+}
+
+/* 暗底线稿（参考图中可见的连线）：很淡的冰蓝细线；「内左—最左」这条永远只作暗底 */
+.cs-rail { stroke: rgba(122, 188, 255, .17); stroke-width: 1.5; stroke-linecap: round; }
+
+/* ============================================================================
+ * 第八轮最终 · 细水光丝（r8）+ r7 星芒与到达式点亮（r8-waterthread-3；React，浏览器直连 / 无桌面壳时使用）
+ *
+ * 依据 r8/OBSERVATIONS.md 与原神稳态截图：真实亮线是细、轻、通透的青蓝水光丝（FWHM≈0.25–0.34% 窗宽），
+ * 有低对比内流微光、轻微呼吸与法向蛇形轻颤；这部分（线）保留 r8 的细水光丝。
+ * 星体/星芒/点亮按用户最终要求恢复 r7：白热核 r15 + 内晕 r130 + 中层亮青 r134 + 外晕 r236；加宽提亮的十字长芒
+ *   （横 ±340 / 纵 ±276）+ 斜向短芒（±180 / ±172）；光珠抵达前只显示安静的冰蓝小光点，抵达命之座位置后
+ *   在 --cs-intro 内点亮到满（中心 400ms 展开，其余 300ms）；无预兆层、无长时渐现、无星芒缩放展开。
+ * r6 的粗蓝管（haze52/glow17/mid6.2/core2.6）、大亮头（r96/r24）、粗尾焰全部移除。
+ *
+ * 本文件从"光束"开始的后半段是 r8 细水光丝样式；星体/星芒/点亮在 r8-waterthread-3 恢复为 r7 规格。
+ * 时间线（唯一来源 constellationTimeline.ts，未改）：--cs-lead-ms 400 / --cs-beam-ms 1900 / --cs-tail-ms 700 /
+ *   --cs-total-ms 10700 / --cs-finale-at 10400；每星 --cs-on（点亮时刻）、--cs-intro（点亮动画时长：中心 400ms、其余 300ms）；
+ *   每束 --cs-delay（发射时刻）、--cs-arrive（抵达时刻＝该段流光淡入时刻）、--cs-dx/--cs-dy（光珠位移）、
+ *   --cs-sway-*（法向轻摆峰值与周期）。
+ * r8-waterthread-2：按用户反馈删除“第六颗星点亮后多出来的一条线”。不再绘制第 6 条边（.cs-link / cs-link-in 已删除），
+ *   全图只有五段主丝；内左—最左只保留 .cs-rail 的极淡暗底，不点亮、不渐现、无流光。
+ * 性能：全部 SVG/CSS 动画（stroke-dashoffset / opacity / transform）；无逐帧 JS、无 blur 高斯滤镜；只有 6 个 r15 白核圆上的
+ *   小半径静态 drop-shadow。没有任何图标/名字/新文字；素材只用 motif-lg.png。
+ * reduced-motion：关闭全部动画，显示六星满亮 + 五条静态主丝（无额外边）+ 固定相位光纹 + 静态星辉；总时长不变约 10.7s。
+ * ========================================================================== */
+
+/* ---------- 光束：细而轻、通透的青蓝水光丝 ---------- */
+.cs-beam-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: cs-beam-draw var(--cs-flight-ms, 1900ms) linear var(--cs-delay) both;
+}
+@keyframes cs-beam-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+/* 整束丝线（四层描线 + 抵达后的三条流光纹）一起做极轻的法向蛇摆：位移在 ±(--cs-sway-x/--cs-sway-y) 之间低频往返。
+ * 位移来自组件按各段法向计算的 px 值（SVG 用户单位），约 ±2u ≈ 屏幕 ±0.96px@1280×800（峰峰约 1.9px）。 */
+.cs-beam-silk {
+  animation: cs-sway var(--cs-sway-dur, 4s) ease-in-out var(--cs-sway-delay, 0s) infinite alternate both;
+}
+@keyframes cs-sway {
+  from { transform: translate(var(--cs-sway-nx, 0px), var(--cs-sway-ny, 0px)); }
+  to { transform: translate(var(--cs-sway-x, 0px), var(--cs-sway-y, 0px)); }
+}
+
+/* 四层全部收细、低对比；颜色由 per-beam 渐变 stroke 决定（青蓝外辉 / 亮青白主丝 / 近纯白硬芯）。
+ * 1280×800（scale .481928）下屏幕宽度 ≈ 10.6 / 5.06 / 2.89 / 1.59 px：硬芯约 1.6px，最可见亮丝（glow+mid）约 5px 内，
+ * haze 只是极淡的柔边；与 r6 的 25/8.2/3/1.25px 饱和粗管相比明显更轻。 */
+.cs-beam-haze {
+  stroke-width: 22;
+  opacity: .18;
+  animation:
+    cs-beam-draw var(--cs-flight-ms, 1900ms) linear var(--cs-delay) both,
+    cs-haze-breathe 3.4s ease-in-out var(--cs-delay) infinite alternate;
+}
+@keyframes cs-haze-breathe { from { opacity: .12; } to { opacity: .26; } }
+.cs-beam-glow {
+  stroke-width: 10.5;
+  opacity: .4;
+  animation:
+    cs-beam-draw var(--cs-flight-ms, 1900ms) linear var(--cs-delay) both,
+    cs-glow-breathe 2.6s ease-in-out var(--cs-delay) infinite alternate;
+}
+@keyframes cs-glow-breathe { from { opacity: .3; } to { opacity: .52; } }
+.cs-beam-mid {
+  stroke-width: 6;
+  opacity: .9;
+  animation:
+    cs-beam-draw var(--cs-flight-ms, 1900ms) linear var(--cs-delay) both,
+    cs-mid-pulse 2.2s ease-in-out var(--cs-delay) infinite alternate;
+}
+@keyframes cs-mid-pulse { from { opacity: .8; } to { opacity: 1; } }
+.cs-beam-core { stroke-width: 3.3; opacity: 1; }
+
+/* 抵达后（--cs-arrive）淡入的三层低对比慢流光纹：宽柔光浪 / 错落亮丝 / 长短细丝。
+ * pathLength=1000 → dasharray / dashoffset 按路径 1/1000 缩放；opacity 淡入到 1，真实亮度由 stroke-opacity（.24/.36/.52）与线宽控制。
+ * 周期/速度：surge 1000u / 6.8s；ribbon 210u / 5.2s（约 40u/s）；filament 240u / 3.9s；三者错相、低对比、轻呼吸。 */
+.cs-beam-stream {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+.cs-beam-surge {
+  stroke-width: 8;
+  stroke-opacity: .24;
+  stroke-dasharray: 170 140 260 430;
+  animation:
+    cs-stream-in .6s ease-out var(--cs-arrive) both,
+    cs-surge-flow 6.8s linear var(--cs-arrive) infinite;
+}
+@keyframes cs-surge-flow { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -1000; } }
+.cs-beam-ribbon {
+  stroke-width: 4.6;
+  stroke-opacity: .36;
+  stroke-dasharray: 44 66 24 76;
+  animation:
+    cs-stream-in .5s ease-out var(--cs-arrive) both,
+    cs-ribbon-flow 5.2s linear var(--cs-arrive) infinite;
+}
+@keyframes cs-ribbon-flow { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -210; } }
+.cs-beam-filament {
+  stroke-width: 2.6;
+  stroke-opacity: .52;
+  stroke-dasharray: 28 92 12 108;
+  animation:
+    cs-stream-in .42s ease-out var(--cs-arrive) both,
+    cs-filament-flow 3.9s linear var(--cs-arrive) infinite;
+}
+@keyframes cs-filament-flow { from { stroke-dashoffset: 24; } to { stroke-dashoffset: -216; } }
+@keyframes cs-stream-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* 延伸头：小而柔的光珠（r30 柔青光晕 + r8.5 白核），沿同一条直线匀速 2000ms 位移到目标星心。
+ * 前 7% 渐入、86% 后渐出；没有大光团、没有尾焰/火星丝。 */
+.cs-beam-head {
+  opacity: 0;
+  animation: cs-head-fly var(--cs-flight-ms, 1900ms) linear var(--cs-delay) both;
+}
+.cs-beam-head-halo { mix-blend-mode: screen; }
+@keyframes cs-head-fly {
+  0% { transform: translate(0px, 0px); opacity: 0; }
+  7% { opacity: 1; }
+  86% { opacity: 1; }
+  100% { transform: translate(var(--cs-dx), var(--cs-dy)); opacity: 0; }
+}
+
+/* ---------- 六颗星（r8-waterthread-3：恢复 r7 星辉与到达式点亮） ---------- */
+/* 未点亮：安静的冰蓝小光点；光珠抵达后随 bloom 点亮并在 --cs-intro 内淡出（中心 400ms、其余 300ms）。 */
+.cs-star-ember {
+  opacity: .82;
+  animation: cs-ember-out var(--cs-intro, 300ms) ease-out var(--cs-on) both;
+}
+@keyframes cs-ember-out { from { opacity: .82; } to { opacity: 0; } }
+
+/* r8-waterthread-5 到达式点亮（按用户要求：整颗星辉从熄灭到完全点亮需 0.5s，由非常小放大到最终大小并渐显）。
+ * 光珠抵达前 bloom 保持 opacity 0 / scale .04（只有 .cs-star-ember 可见，没有预兆层）；
+ * 抵达时刻 --cs-on 起用 --cs-rays-light-ms（500ms）跑 cs-star-ignite：opacity 0→1、scale .04→1（整颗星辉：
+ * 白核/内晕/中晕/外晕/星芒一起从 4% 长到最终大小）。缓动 cubic-bezier(.65,0,.35,1) 近似 easeInOutCubic，
+ * 把变化铺满整个 0.5s（旧版仅用 --cs-intro 的 300ms 并带 .7→1.03→1 的过冲，且星芒单独缩放时肉眼几乎看不出展开）。
+ * r8 的 .cs-star-hint 预兆已删除（r8-waterthread-3）。 */
+.cs-star-bloom {
+  opacity: 0;
+  transform: scale(var(--cs-bloom-scale-from, .04));
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cs-star-ignite var(--cs-rays-light-ms, 500ms) cubic-bezier(.65, 0, .35, 1) var(--cs-on) both;
+}
+@keyframes cs-star-ignite {
+  0% { opacity: 0; transform: scale(var(--cs-bloom-scale-from, .04)); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+/* 外层大光晕 r=236（r7）：点亮后极缓慢呼吸（opacity .82↔1、scale .975↔1.03，5.2s ease-in-out alternate）。 */
+.cs-star-aura {
+  opacity: .9;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cs-aura-breathe 5.2s ease-in-out calc(var(--cs-on) + var(--cs-intro, 300ms)) infinite alternate both;
+}
+@keyframes cs-aura-breathe {
+  from { opacity: .82; transform: scale(.975); }
+  to { opacity: 1; transform: scale(1.03); }
+}
+
+/* 中层亮青光团 r=134（r7）：4.6s 轻微明灭（.8↔1），与外晕周期错开，整团星辉一起缓缓呼吸。 */
+.cs-star-halo {
+  opacity: .96;
+  animation: cs-halo-breathe 4.6s ease-in-out var(--cs-on) infinite alternate both;
+}
+@keyframes cs-halo-breathe { from { opacity: .8; } to { opacity: 1; } }
+
+/* 内晕/遮线层 r=130（r7）：不透明度恒定 1，不参与闪动（否则会露出线头）。 */
+.cs-star-wash { opacity: 1; }
+
+/* r8-waterthread-5 星芒点亮（按用户要求：从熄灭到完全点亮需 0.5s，0.5s 内从非常小放大到最终大小并渐显）。
+ * .cs-star-rays 在自己点亮的时刻 --cs-on 起用 --cs-rays-light-ms（500ms）跑 cs-rays-unfurl：
+ *   opacity 0 → .92、scale .06 → 1（cubic-bezier(.65,0,.35,1) 近似 easeInOutCubic，与桌面壳 JS 的 smootherstep 同一思路：
+ *   先缓入再缓出，把变化铺满 0.5s；旧版 easeOutCubic 前 150ms 就基本长完，实机观感像突然出现）。
+ * 起点：中心星 --cs-on=0ms；其余五颗 --cs-on=1900/3800/5700/7600/9500ms（光珠抵达时刻）。
+ * 0.5s 后由第二个动画 cs-rays-breathe 接续：从展开终点 .92 / scale 1 平滑进入 r7 的缓慢伸缩呼吸
+ * （opacity .92↔1、scale 1↔1.016，4.8s alternate），无回跳。第二动画默认 fill none，所以前 0.5s 只由 unfold 驱动。
+ * 对角短芒 .cs-star-oblique 不再用 cs-oblique-in 单独淡入：它是本组子元素，随整组一起在 0.5s 内放大并渐显。
+ * 注：父级 .cs-star-bloom 自 r8-waterthread-5 起也用同一 500ms 从 scale .04 放大并渐显；本组在其内再叠加 .06→1 的展开。 */
+.cs-star-rays {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation:
+    cs-rays-unfurl var(--cs-rays-light-ms, 500ms) cubic-bezier(.65, 0, .35, 1) var(--cs-on) both,
+    cs-rays-breathe 4.8s ease-in-out calc(var(--cs-on) + var(--cs-rays-light-ms, 500ms)) infinite alternate;
+}
+@keyframes cs-rays-unfurl {
+  0% { opacity: 0; transform: scale(var(--cs-rays-scale-from, .06)); }
+  100% { opacity: .92; transform: scale(1); }
+}
+@keyframes cs-rays-breathe {
+  from { opacity: .92; transform: scale(1); }
+  to { opacity: 1; transform: scale(1.016); }
+}
+.cs-star-ray { opacity: 1; }
+.cs-star-oblique { opacity: .8; }
+
+/* 白热核 r=15（r7）：纯白 + 两圈短小冰青 drop-shadow；点亮完成后 2.9s 极轻微闪（.88↔1）。 */
+.cs-star-hot {
+  opacity: 1;
+  filter: drop-shadow(0 0 5px rgba(222, 252, 255, .95)) drop-shadow(0 0 13px rgba(100, 220, 255, .5));
+  animation: cs-core-twinkle 2.9s ease-in-out calc(var(--cs-on) + var(--cs-intro, 300ms)) infinite alternate both;
+}
+@keyframes cs-core-twinkle { from { opacity: .88; } to { opacity: 1; } }
+
+/* ---------- 全亮后的收束（10400 → 10700ms）：中央柔光柔和绽开并回落；一圈光环向内收紧、消散（与前轮一致） ---------- */
+.cs-finale-glow {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  mix-blend-mode: screen;
+  animation: cs-finale-glow var(--cs-tail-ms) ease-out var(--cs-finale-at) both;
+}
+@keyframes cs-finale-glow {
+  0% { opacity: 0; transform: scale(.82); }
+  45% { opacity: 1; transform: scale(1); }
+  100% { opacity: .32; transform: scale(1.02); }
+}
+.cs-finale-ring {
+  fill: none;
+  stroke: rgba(188, 246, 255, .8);
+  stroke-width: 2.4;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cs-finale-ring var(--cs-tail-ms) cubic-bezier(.2, .7, .2, 1) var(--cs-finale-at) both;
+}
+@keyframes cs-finale-ring {
+  0% { opacity: 0; transform: scale(1.16); }
+  35% { opacity: .8; transform: scale(1.05); }
+  100% { opacity: 0; transform: scale(.9); }
+}
+
+/* ---------- 底部极简状态文案（不抢视觉中心；统一字体由全局规则强制为 Kokomi UI） ---------- */
+.cs-caption {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: clamp(20px, 4.4vh, 48px);
+  margin: 0;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  font-size: clamp(.92rem, .82rem + .42vmin, 1.08rem);
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: .24em;
+  text-indent: .24em; /* 抵消最后一字的字距，让整行视觉居中 */
+  color: #d6ebff;
+  text-shadow: 0 0 10px rgba(112, 200, 255, .62), 0 0 28px rgba(60, 140, 255, .42);
+  opacity: 0;
+  animation: cs-caption-in 1.05s ease-out .38s both, cs-caption-breathe 4.8s ease-in-out 1.6s infinite alternate;
+}
+.cs-caption::before, .cs-caption::after {
+  content: ''; display: inline-block; vertical-align: middle; width: clamp(18px, 4vw, 52px); height: 1px;
+  margin: 0 .7em 0 .45em; background: linear-gradient(90deg, rgba(130, 205, 255, 0), rgba(130, 205, 255, .65));
+}
+.cs-caption::after { margin: 0 .45em 0 .7em; background: linear-gradient(90deg, rgba(130, 205, 255, .65), rgba(130, 205, 255, 0)); }
+/* 只用 opacity（.cs-caption 的 transform 已用于水平居中） */
+@keyframes cs-caption-in { from { opacity: 0; } to { opacity: .9; } }
+@keyframes cs-caption-breathe { from { opacity: .76; } to { opacity: .96; } }
+
+/* ---------- 小屏（手机竖屏 / 横屏） ---------- */
+@media (max-width: 520px) {
+  .cs-caption { bottom: clamp(16px, 3.6vh, 34px); letter-spacing: .16em; text-indent: .16em; font-size: .9rem; }
+}
+@media (max-height: 420px) {
+  .cs-caption { bottom: 12px; font-size: .86rem; letter-spacing: .14em; text-indent: .14em; }
+}
+
+/* ---------- 尊重「减少动态效果」（App 仍保持总时长 10.7s 不变） ----------
+ * r8-waterthread-5 修订：Windows 关闭窗口动画时普通实例即为 prefers-reduced-motion:reduce；此前这里把星辉直接静态全亮，
+ * 导致普通实例完全看不到星芒渐显。现在 reduced 下仍保留每颗星一次性 0.5s 整星绽放（bloom .04→1、rays .06→1、
+ * opacity 0→.92、星核 0.3s 内亮到满），中心星自开场 0ms 起；只取消循环呼吸、微闪、轻摆与流光位移。 */
+/* Kokomi v5: the launch star-rails always play their real timeline (six stars ignite in order, ~10.7 s, then settle and enter the app/onboarding), regardless of `prefers-reduced-motion`. The previous reduced-motion branch here froze the keyframes/beams (and the global reduced reset in styles.css shortened them), which made normal launches stop mid-sequence on systems with "Show animations" turned off. Other screens still honour reduced motion. */
+
+/* 桌面壳交接时（壳已播完 10.7s 星轨）React 不挂载星轨；boot 的极短期间只有一块纯深蓝底，不出现任何星点/水印/文字 */
+.cs-handoff {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background-color: #040c21;
+}
+
+/* v6: the constellation line-art watermark (motif-lg.png) is part of the shared splash visual and stays visible in Electron launch, onboarding finishing and the transparent WebView2 guide alike. */
+
+/* =====================================================================
+ * v8（修复“普通实例星轨不对”）：React <ConstellationSplash /> 改为同源 iframe + srcdoc 嵌入 r8 细水光丝星轨
+ * （splash-r8.html，源自已验收的桌面壳 loading.html 星轨）。外层 .cs-splash 保留定位/探针/引导器透明背景钩子；
+ * 视觉全部由 iframe 内的 r8 渲染负责：普通启动、Onboarding finishing、安装/卸载引导器完全同一份画面。
+ * ===================================================================== */
+.cs-splash .cs-r8-frame {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+

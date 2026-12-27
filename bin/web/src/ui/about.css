@@ -1,0 +1,89 @@
+/* 「关于心海」右栏：克制的粉色海风。只用主题变量，浅色 / 深色 / 深海蓝都保持对比度。 */
+
+.live.about .live-inner { gap: 14px; }
+.live.about .live-head h2 { letter-spacing: .02em; }
+
+.live.about .about-card {
+  position: relative;
+  align-items: center;
+  padding: 18px 16px 16px;
+  overflow: hidden;
+  background: linear-gradient(155deg, var(--raised) 0%, var(--surface) 100%);
+}
+/* 卡片顶端一缕珊瑚粉到透明的细线，像海平线上的晨光 */
+.live.about .about-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), transparent 78%);
+  opacity: .9;
+  pointer-events: none;
+}
+.live.about .about-card::after {
+  content: "";
+  position: absolute;
+  top: -56px;
+  right: -44px;
+  width: 148px;
+  height: 148px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-soft) 0%, transparent 70%);
+  opacity: .75;
+  pointer-events: none;
+}
+.live.about .about-card > * { position: relative; z-index: 1; }
+.live.about .about-card .companion-info { gap: 5px; }
+.live.about .companion-name { font-size: 1.125rem; letter-spacing: .03em; }
+.live.about .companion-tagline { line-height: 1.55; }
+
+/* 「此刻」：一张很轻的状态卡，左侧用现有台灯色小圆点呼吸 */
+.live.about .about-now {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px 15px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.live.about .about-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 5px;
+  color: var(--accent-text);
+  font-size: .8125rem;
+  font-weight: 600;
+  letter-spacing: .1em;
+  line-height: 1.4;
+}
+.live.about .about-eyebrow .live-dot { flex: none; width: 7px; height: 7px; }
+.live.about .about-now .now-text { font-size: 1.0625rem; font-weight: 650; line-height: 1.5; }
+.live.about .about-now .now-sub { margin-top: 0; font-size: .8125rem; line-height: 1.55; }
+
+/* 今天的小日常 / 正在做的事：与上方同样轻盈的分节标题 */
+.live.about .live-block { margin-top: 2px; }
+.live.about .live-block h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 9px;
+  color: var(--text-2);
+  font-size: .8125rem;
+  font-weight: 600;
+  letter-spacing: .08em;
+}
+.live.about .live-block h3::before {
+  content: "";
+  width: 12px;
+  height: 1px;
+  background: var(--accent);
+  opacity: .65;
+}
+.live.about .day li { line-height: 1.5; }
+.live.about .day li span { min-width: 0; overflow-wrap: anywhere; }
+.live.about .day time { padding-top: 1px; }
+
+/* 手机全屏页（非侧栏）：内容窄一些更从容 */
+.live.about.full .live-inner { max-width: 640px; }

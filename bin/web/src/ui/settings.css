@@ -1,0 +1,357 @@
+/* Settings: independent split-scroll pane (fixed left sidebar on desktop,
+   fixed header + horizontal pill bar on mobile; only .set-panel scrolls)
+   and airy card sections matching OpenFish's light / dark / navy themes. */
+
+.page.set-shell {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.desktop .page.set-shell,
+.phone .page.set-shell,
+[data-shell="desktop"] .desktop .page.set-shell,
+[data-shell="desktop"] .phone .page.set-shell {
+  padding: 0;
+}
+
+.set-sidebar {
+  flex: none;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding: 26px 14px 24px 20px;
+  border-right: 1px solid var(--line);
+}
+
+.set-head {
+  margin: 0 0 14px;
+  padding: 0 12px;
+}
+
+.set-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.set-nav-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: .9375rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease);
+}
+
+.set-nav-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.set-nav-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.set-nav-btn.on {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 600;
+  border-color: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.set-nav-btn.on::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 99px;
+  background: var(--accent);
+}
+
+.set-nav-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  opacity: .85;
+}
+
+.set-nav-btn.on .set-nav-ic {
+  opacity: 1;
+}
+
+.set-nav-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.set-nav-badge {
+  flex: none;
+  max-width: 68px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent-text);
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Active category scrolling pane & card sections */
+.set-panel {
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 26px 32px 48px;
+}
+
+[data-shell="desktop"] .desktop .set-sidebar,
+[data-shell="desktop"] .desktop .set-panel {
+  padding-top: calc(26px + var(--titlebar-inset));
+}
+
+.set-panel-inner {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: set-fade .18s var(--ease);
+}
+
+@keyframes set-fade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .set-panel-inner { animation: none; }
+}
+
+.set-group {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.set-panel .set-section {
+  padding: 20px 22px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--raised);
+  scroll-margin-top: 20px;
+}
+
+.set-panel .set-section:first-of-type {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+
+.set-panel .set-section > h2 {
+  font-size: 1.0625rem;
+  letter-spacing: -.01em;
+}
+
+.set-panel .mc-settings-card {
+  margin: 0;
+}
+
+/* 名字固定为「珊瑚宫心海」：只读的值，不是输入框 */
+.pet-name-fixed {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 2px;
+  font-weight: 600;
+  color: var(--text);
+  user-select: text;
+}
+
+.pet-sheet .inline-input .pet-name-fixed {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Misc inner settings elements */
+.set-note {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0 0 12px;
+}
+
+.set-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.set-sub {
+  display: block;
+  margin-top: 14px;
+}
+
+.toggle-text .bad {
+  color: var(--danger, #c0392b);
+}
+
+/* Mobile (< 900px): fixed header + horizontal scrollable pill bar at top, only .set-panel scrolls */
+@media (max-width: 899px) {
+  .page.set-shell {
+    display: flex;
+    flex-direction: column;
+    max-width: 100%;
+  }
+
+  .set-sidebar {
+    flex: none;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    padding: calc(12px + env(safe-area-inset-top)) 14px 10px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+
+  [data-shell="desktop"] .phone .set-sidebar {
+    padding-top: calc(12px + var(--titlebar-inset));
+  }
+
+  .set-head {
+    margin: 0 0 8px;
+    padding: 0;
+  }
+
+  .set-nav {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 8px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 2px 0;
+  }
+
+  .set-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .set-nav-btn {
+    width: auto;
+    flex: none;
+    min-height: 38px;
+    padding: 7px 13px;
+    gap: 6px;
+    border-radius: 99px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    font-size: .875rem;
+    white-space: nowrap;
+  }
+
+  .set-nav-btn.on {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    border-color: var(--accent);
+  }
+
+  .set-nav-btn.on::before {
+    display: none;
+  }
+
+  .set-nav-label {
+    flex: none;
+    overflow: visible;
+  }
+
+  .set-nav-badge {
+    max-width: 56px;
+    padding: 1px 6px;
+    font-size: .7rem;
+  }
+
+  .set-panel {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+    padding: 12px 14px 32px;
+  }
+
+  .set-panel-inner {
+    max-width: 100%;
+    gap: 12px;
+  }
+
+  .set-group {
+    gap: 12px;
+  }
+
+  .set-panel .set-section {
+    padding: 16px;
+    border-radius: 14px;
+    scroll-margin-top: 12px;
+  }
+
+  .set-panel .set-section:first-of-type {
+    padding-top: 16px;
+  }
+
+  .main.tab-settings > .ct-entry-wrap {
+    flex: none;
+    margin-top: 0;
+    padding: 8px 14px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  .main.tab-settings > .ct-entry-wrap .ct-entry {
+    min-height: 46px;
+    padding: 6px 10px;
+    border-radius: 12px;
+  }
+
+  .main.tab-settings > .ct-entry-wrap .ct-ic {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+}
