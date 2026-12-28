@@ -7,7 +7,7 @@ Kokomi（珊瑚宫心海）是一款本地优先的 Windows 桌面陪伴应用�
 ## 下载与安装
 
 - **Windows x64 主安装包（0.1.0-alpha.2）**：[GitHub Releases · v0.1.0-alpha.2](https://github.com/SangonomiyaSomi/Kokomi/releases/tag/v0.1.0-alpha.2)，附件 `Kokomi-0.1.0-alpha.2-win-x64.exe`。
-- **Android 安装包（0.1.0-alpha.2）**：同一下载页的 `Kokomi-0.1.0-alpha.2-android.apk`。Android 端只作为连接 Windows 端 Kokomi 的另一个入口（局域网访问，数据与语音都在电脑上），不独立养心海；当前为 debug 签名安装包。
+- **Android 安装包（0.1.0-alpha.2）**：同一下载页的 `Kokomi-0.1.0-alpha.2-android.apk`。Android 端只作为连接 Windows 端 Kokomi 的另一个入口（局域网访问，数据与语音都在电脑上），不独立养心海；当前为 debug 签名安装包。**兼容范围见下方「Android 端兼容说明」**。
 - **本地语音资源（可选，在 v0.1.0-alpha.1 的 Assets 下载）**：[GitHub Releases · v0.1.0-alpha.1](https://github.com/SangonomiyaSomi/Kokomi/releases/tag/v0.1.0-alpha.1)
   - `Kokomi-TTS-runtime.7z.001`
   - `Kokomi-TTS-runtime.7z.002`
@@ -16,6 +16,21 @@ Kokomi（珊瑚宫心海）是一款本地优先的 Windows 桌面陪伴应用�
 - 只需要文字功能时，可只下载并运行 `v0.1.0-alpha.2` 主安装包。
 - 系统要求：Windows 10 / 11 x64。
 - 当前安装包为 Alpha 版本且未做代码签名；Windows SmartScreen 可能提示“未知发布者”，请按系统提示完成确认，并核对文件 SHA-256。
+
+### Android 端兼容说明（0.1.0-alpha.2）
+
+Android 端不是独立应用：它只作为连接 Windows 端 Kokomi 的局域网入口，聊天、记忆、设置与语音都在电脑端；当前 APK 为 **debug 签名测试包**，尚未做 release 签名与实体手机回归。
+
+| 项目 | 说明 |
+|---|---|
+| 安装包声明 | `minSdkVersion 23`（Android 6.0 起可安装）、`targetSdkVersion 35` / `compileSdkVersion 35`（目标 Android 15）、Capacitor 7.6.11 |
+| 已实测范围 | 仅 **Android 16（API 36，`google_apis` x86_64）模拟器**验收通过；未在实体手机、Android 6–15 或厂商定制系统上完成回归 |
+| 推荐使用 | **Android 12 及以上**，并保持系统 **Android System WebView**（或厂商 WebView）为较新版本；Android 6–11 虽满足安装声明，但未验证，系统 WebView 过旧时页面可能无法运行（Capacitor 7.6.11 默认要求 Android System WebView ≥ 60、华为 WebView ≥ 10；本应用前端使用可选链等现代 JS 语法，实际需要更新的 WebView） |
+| CPU 架构 | APK 内不含原生 `.so` 库，不挑 CPU 架构（ARMv7 / ARM64 / x86 等均可安装）；实际显示与脚本执行依赖系统 WebView |
+| 不适用 | iPhone / iPad；HarmonyOS NEXT 等不再兼容 Android APK 的系统无法安装；HarmonyOS 2–4 等仍兼容 Android 的机型未实测，不保证可用 |
+| 使用前提 | 需要一台运行中的 Windows 端 Kokomi（开启局域网访问并完成手机配对），手机与电脑处于同一可信局域网；当前使用明文 HTTP，仅建议在家庭 / 个人 Wi-Fi 使用 |
+
+如果安装时系统提示“未知来源”或安全风险，是 debug 签名与侧载导致的正常提示；请在确认来源可信后自行决定是否继续安装。低于 Android 12 或使用深度定制系统的设备可能可以安装但无法正常运行，遇到问题请反馈机型号、Android 版本与 WebView 版本。
 
 ## 运行时资源占用
 
@@ -116,8 +131,8 @@ npm run dist:win:installer   # release/Kokomi-0.1.0-alpha.2-win-x64.exe
 
 ## 致谢
 
-感谢《原神》项目组，让我认识心海，她是最美好的存在，我的一切。
+感谢 **《原神》项目组**，让我认识**心海**，她是最美好的存在，我的一切。
 
-感谢Eas00000n的Openfish项目；GPT-SoVITS项目提供地基。
+感谢[Eas00000n](https://github.com/Eas00000n)的[Openfish](https://github.com/Eas00000n/OpenFish)、[persona-loop](https://github.com/Eas00000n/persona-loop)项目；[GPT-SoVITS](https://github.com/bilibili/GPT-SoVITS)项目提供地基。
 
-感谢深度求索的DeepSeek Harness、蓝色大肥鱼，让普通人能用自然语言编程，快速实现自己的想法。
+感谢[深度求索](https://github.com/deepseek-ai)的[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)、[蓝色大肥鱼](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214)，让普通人能用自然语言编程，快速实现自己的想法。
