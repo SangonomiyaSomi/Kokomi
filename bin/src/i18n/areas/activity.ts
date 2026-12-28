@@ -21,7 +21,7 @@ export default {
     '她自己的浏览器窗口只在桌面版 OpenFish 里有': 'Her own browser window is only in the OpenFish desktop app',
     '电脑操作没打开（设置 → 电脑操作）': 'Computer use is off (Settings → Computer use)',
     '默认关着：要在设置里打开「允许用整个屏幕」': 'Off by default: turn on "Allow the whole screen" in Settings',
-    'Windows 版暂时还不能让她用你真正的屏幕，以后的版本会加上。刷抖音、逛网页用她自己的浏览器窗口就行。': "On Windows she can't use your real screen yet; a later version will add it. For Douyin and websites her own browser window is all you need.",
+    'Windows 版暂时还不能让她用你真正的屏幕，以后的版本会加上。看网站、逛网页用她自己的浏览器窗口就行。': "On Windows she can't use your real screen yet; a later version will add it. For websites, her own browser window is all you need.",
   },
   'zh-TW': {
     '不支持的 PNG 格式': '不支援的 PNG 格式',
@@ -41,7 +41,7 @@ export default {
     '她自己的浏览器窗口只在桌面版 OpenFish 里有': '她自己的瀏覽器視窗只有桌面版 OpenFish 才有',
     '电脑操作没打开（设置 → 电脑操作）': '電腦操作沒開（設定 → 電腦操作）',
     '默认关着：要在设置里打开「允许用整个屏幕」': '預設關閉：要在設定裡打開「允許使用整個螢幕」',
-    'Windows 版暂时还不能让她用你真正的屏幕，以后的版本会加上。刷抖音、逛网页用她自己的浏览器窗口就行。': 'Windows 版暫時還不能讓她用你真正的螢幕，之後的版本會加上。滑抖音、逛網頁用她自己的瀏覽器視窗就好。',
+    'Windows 版暂时还不能让她用你真正的屏幕，以后的版本会加上。看网站、逛网页用她自己的浏览器窗口就行。': 'Windows 版暫時還不能讓她用你真正的螢幕，之後的版本會加上。看網站、逛網頁用她自己的瀏覽器視窗就好。',
   },
   ja: {
     '不支持的 PNG 格式': '非対応の PNG 形式です',
@@ -61,6 +61,6 @@ export default {
     '她自己的浏览器窗口只在桌面版 OpenFish 里有': 'あの子のブラウザウィンドウはデスクトップ版 OpenFish でのみ使えます',
     '电脑操作没打开（设置 → 电脑操作）': 'コンピュータ操作がオフです（設定 → コンピュータ操作）',
     '默认关着：要在设置里打开「允许用整个屏幕」': '初期設定ではオフです：設定で「画面全体の操作を許可」をオンにしてください',
-    'Windows 版暂时还不能让她用你真正的屏幕，以后的版本会加上。刷抖音、逛网页用她自己的浏览器窗口就行。': 'Windows 版ではまだ実際の画面の操作に対応していません（今後のバージョンで追加予定です）。Douyin やウェブ閲覧はあの子のブラウザウィンドウをご利用ください。',
+    'Windows 版暂时还不能让她用你真正的屏幕，以后的版本会加上。看网站、逛网页用她自己的浏览器窗口就行。': 'Windows 版ではまだ実際の画面の操作に対応していません（今後のバージョンで追加予定です）。ウェブサイトの閲覧には、あの子のブラウザウィンドウをご利用ください。',
   },
 } satisfies AreaDict

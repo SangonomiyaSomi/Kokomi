@@ -195,7 +195,7 @@ export function renderPersona(s: Sheet, character = characterBlock(s)): string {
 }
 
 const INTROS = [
-  '{u}、会えて本当にうれしい！（エネルギー+10）',
+  '{u}、会えて本当にうれしい！',
 ]
 
 const HAKIMI_INTROS = INTROS

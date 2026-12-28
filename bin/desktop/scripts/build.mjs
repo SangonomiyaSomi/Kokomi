@@ -27,15 +27,16 @@ const common = { bundle: true, platform: 'node', target: 'node24', sourcemap: 'l
 // Electron side (CommonJS, electron stays external)
 await build({
   ...common,
-  entryPoints: { main: 'src/main.ts', preload: 'src/preload.ts', 'bar-preload': 'src/bar-preload.ts', 'viewer-preload': 'src/viewer-preload.ts', ...(args.has('--demo') ? { 'driver-demo': 'scripts/driver-demo.ts' } : {}) },
+  entryPoints: { main: 'src/main.ts', preload: 'src/preload.ts', 'bar-preload': 'src/bar-preload.ts', 'viewer-preload': 'src/viewer-preload.ts', 'login-preload': 'src/login-preload.ts', ...(args.has('--demo') ? { 'driver-demo': 'scripts/driver-demo.ts' } : {}) },
   outdir: out, outExtension: { '.js': '.cjs' }, format: 'cjs', external: ['electron'], absWorkingDir: here,
 })
-for (const f of ['bar.html', 'viewer.html', 'loading.html']) cpSync(join(here, 'src', f), join(out, f))
+for (const f of ['bar.html', 'viewer.html', 'loading.html', 'login.html']) cpSync(join(here, 'src', f), join(out, f))
 cpSync(join(here, 'assets'), join(out, 'assets'), { recursive: true })
-// 随包附带的来源与许可说明：项目根 NOTICE.md 复制到 out/KOKOMI-NOTICE.md（app.asar 的 /out/KOKOMI-NOTICE.md）。
+// KOKOMI-NOTICE.md 的唯一真源在 docs/history（桌面端与安装器迭代记录 + 许可说明）；打包前复制到 out，
+// package.json 的 build.files 的 out/** 会自动把它包含为 app.asar 的 /out/KOKOMI-NOTICE.md（随包附带的许可与改动说明；应用运行不读取它）。
 {
-  const noticeSource = resolve(root, '..', 'NOTICE.md')
-  if (!existsSync(noticeSource)) throw new Error('缺少 NOTICE.md（将作为 app.asar 的 KOKOMI-NOTICE.md）')
+  const noticeSource = resolve(root, '..', 'docs', 'history', '2026-12-28-Kokomi桌面端与安装器迭代记录-v12.md')
+  if (!existsSync(noticeSource)) throw new Error('缺少历史记录 docs/history/2026-12-28-Kokomi桌面端与安装器迭代记录-v12.md（将作为 app.asar 的 KOKOMI-NOTICE.md）')
   cpSync(noticeSource, join(out, 'KOKOMI-NOTICE.md'))
 }
 
@@ -51,7 +52,7 @@ cpSync(join(here, 'assets'), join(out, 'assets'), { recursive: true })
     'assets/splash/constellation-watermark.png', 'assets/fonts/gi-zh-cn.ttf',
   ]
   for (const rel of requiredShellAssets) {
-if (!existsSync(join(out, rel))) throw new Error(`桌面版构建缺少壳素材：out/${rel}`)
+if (!existsSync(join(out, rel))) throw new Error(`桌面版构建缺少壳素材：out/${rel}（壳图标见 bin/desktop/scripts/make-icons.py；字体来自 bin/web/public/fonts 或根端 resources/font）`)
   }
   const shellPagesSource = readFileSync(join(here, 'src/shell-pages.ts'), 'utf8')
   const loadingHtml = readFileSync(join(out, 'loading.html'), 'utf8')
@@ -60,7 +61,7 @@ if (!existsSync(join(out, rel))) throw new Error(`桌面版构建缺少壳素材
   if (referenced.size === 0) throw new Error('out/loading.html 没有引用任何 out/assets 图片：启动页素材校验失败')
   for (const rel of referenced) {
     if (!whitelist.has(rel)) throw new Error(`loading.html 引用了 ${rel}，但 src/shell-pages.ts 的图片白名单里没有它（运行时会被 404）`)
-if (!existsSync(join(out, rel))) throw new Error(`loading.html 引用了 ${rel}，但 out 里没有这个文件`)
+if (!existsSync(join(out, rel))) throw new Error(`loading.html 引用了 ${rel}，但 out 里没有这个文件（运行 bin/desktop/scripts/make-icons.py 生成启动页素材）`)
   }
   for (const rel of whitelist) {
     if (!existsSync(join(out, rel))) throw new Error(`src/shell-pages.ts 的白名单里有 ${rel}，但 out 里没有这个文件（启动页素材缺失）`)
@@ -71,7 +72,7 @@ if (!existsSync(join(out, rel))) throw new Error(`loading.html 引用了 ${rel}�
   // 统一字体：三个壳页面都通过 @font-face 读同一个字体文件；白名单必须登记为 font/ttf 且 out 中存在。
   const fontWhitelist = new Set([...shellPagesSource.matchAll(/\['(assets\/[^']+)',\s*'font\/ttf'\]/g)].map((m) => m[1]))
   const fontRefs = new Set()
-  for (const page of ['loading.html', 'bar.html', 'viewer.html']) {
+  for (const page of ['loading.html', 'bar.html', 'viewer.html', 'login.html']) {
     const html = readFileSync(join(out, page), 'utf8')
     const found = [...html.matchAll(/@font-face\s*\{[^}]*url\(\s*["']?(assets\/[^"')?#]+\.ttf)["']?\s*\)[^}]*format\(\s*["']truetype["']\s*\)/g)]
     if (found.length === 0) throw new Error(`out/${page} 没有用 @font-face ... url("assets/fonts/gi-zh-cn.ttf") format("truetype") 声明统一字体`)

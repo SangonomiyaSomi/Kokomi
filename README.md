@@ -1,18 +1,19 @@
 # Kokomi · 心海
 
-Kokomi（珊瑚宫心海）是一款本地优先的 Windows 桌面陪伴应用：Electron 外壳、React / Vite 界面与本地 Node 服务组成完整桌面程序，支持文字对话、长期记忆、作息与主动问候、三套主题、自绘标题栏、星轨启动与首次引导。
+Kokomi（珊瑚宫心海）是一款本地优先的 Windows 桌面陪伴应用：Electron 外壳、React / Vite 界面与本地 Node 服务组成完整桌面程序，支持文字对话、长期记忆、作息与主动问候、主题与字号自定义、自绘标题栏、星轨启动与首次引导、可选本地语音，以及“闲着的时候可以自己去刷”的浏览玩法与免打扰时段。另提供 Android 客户端，作为连接 Windows 端的局域网入口。
 
 > 本项目是个人、非商业同人作品，与米哈游 / HoYoverse 没有隶属、赞助或认可关系。角色、素材与第三方软件的权利归各自权利人；许可与来源见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
 ## 下载与安装
 
-- **Windows x64 主安装包（0.1.0-alpha.1）**：[GitHub Releases · v0.1.0-alpha.1](https://github.com/SangonomiyaSomi/Kokomi/releases/tag/v0.1.0-alpha.1)
-- **本地语音资源（可选，同一下载页）**：
+- **Windows x64 主安装包（0.1.0-alpha.2）**：[GitHub Releases · v0.1.0-alpha.2](https://github.com/SangonomiyaSomi/Kokomi/releases/tag/v0.1.0-alpha.2)，附件 `Kokomi-0.1.0-alpha.2-win-x64.exe`。
+- **Android 安装包（0.1.0-alpha.2）**：同一下载页的 `Kokomi-0.1.0-alpha.2-android.apk`。Android 端只作为连接 Windows 端 Kokomi 的另一个入口（局域网访问，数据与语音都在电脑上），不独立养心海；当前为 debug 签名安装包。
+- **本地语音资源（可选，在 v0.1.0-alpha.1 的 Assets 下载）**：[GitHub Releases · v0.1.0-alpha.1](https://github.com/SangonomiyaSomi/Kokomi/releases/tag/v0.1.0-alpha.1)
   - `Kokomi-TTS-runtime.7z.001`
   - `Kokomi-TTS-runtime.7z.002`
   - `tts.7z`
-- 需要本地语音时，把主安装包与上述三个文件放在同一文件夹，然后运行主安装包：安装器会把语音运行时解压到安装目录的 `resources\tts\`，把模型解压到 `%USERPROFILE%\.kokomi\tts\`。
-- 只需要文字功能时，可只下载并运行主安装包。
+- 需要本地语音时，把 `v0.1.0-alpha.2` 主安装包与从 `v0.1.0-alpha.1` 下载的上述三个语音文件放在同一文件夹，然后运行 `v0.1.0-alpha.2` 主安装包：安装器会把语音运行时解压到安装目录的 `resources\tts\`，把模型解压到 `%USERPROFILE%\.kokomi\tts\`。`v0.1.0-alpha.2` 的 Release 只上传 Windows 与 Android 安装包，不再重复上传语音附件。
+- 只需要文字功能时，可只下载并运行 `v0.1.0-alpha.2` 主安装包。
 - 系统要求：Windows 10 / 11 x64。
 - 当前安装包为 Alpha 版本且未做代码签名；Windows SmartScreen 可能提示“未知发布者”，请按系统提示完成确认，并核对文件 SHA-256。
 
@@ -22,7 +23,7 @@ Kokomi（珊瑚宫心海）是一款本地优先的 Windows 桌面陪伴应用�
 
 ### 主程序（不含本地语音）
 
-- 实测环境：Windows x64，隔离数据目录，普通启动后停在首次引导界面（外观页），分别于启动后约 13 秒与 22 秒采样。
+- 以下为 alpha.1 阶段实测的典型数值（隔离数据目录，普通启动后停在首次引导界面，分别于启动后约 13 秒与 22 秒采样）；alpha.2 未重新标定。
 - 进程：5 个（Electron 主进程、渲染进程、GPU 进程与 2 个 utility 进程）。
 - **系统内存**：全部进程工作集合计约 581–585 MB；私有提交合计约 476–789 MB。
 - **显存**：GPU 专用显存约 106 MB（Windows GPU 性能计数器对 Kokomi 相关实例的采样）。
@@ -51,7 +52,8 @@ Kokomi（珊瑚宫心海）是一款本地优先的 Windows 桌面陪伴应用�
 
 | 内容 | 下载大小 | 安装后占用 |
 |---|---:|---:|
-| 主安装包 `Kokomi-0.1.0-alpha.1-win-x64.exe` | 约 134.4 MiB | 主程序约 0.36 GiB（约 389 MB，含安装引导界面） |
+| 主安装包 `Kokomi-0.1.0-alpha.2-win-x64.exe` | 约 134.5 MiB | 主程序约 0.36 GiB（约 389 MB，含安装引导界面） |
+| Android 安装包 `Kokomi-0.1.0-alpha.2-android.apk` | 约 15.5 MiB | 仅手机端连接入口，数据保存在 Windows 端 |
 | 本地语音运行时 `Kokomi-TTS-runtime.7z.001` + `.002` | 约 3.06 GiB | 约 8.95 GiB（安装目录 `resources\tts\`） |
 | 本地语音模型 `tts.7z` | 约 1.48 GiB | 约 1.64 GiB（`%USERPROFILE%\.kokomi\tts\`） |
 | **完整安装（主程序 + 本地语音）** | **约 4.67 GiB** | **约 10.95 GiB** |
@@ -62,16 +64,18 @@ Kokomi（珊瑚宫心海）是一款本地优先的 Windows 桌面陪伴应用�
 
 ## 主要特性
 
-- **星轨启动与首次引导**：启动时播放约 10.7 秒的命之座星轨；首次引导按“外观 → 模型 → 认识她”完成设置后自动进入主界面。
-- **桌面界面**：无边框窗口与自绘标题栏；浅色、深色、深海蓝三套主题；中、繁、英、日界面语言。
+- **星轨启动与首次引导**：启动时播放约 10.7 秒的命之座星轨；首次引导按“外观 → 模型 → 其它”完成设置后自动进入主界面。
+- **桌面界面**：无边框窗口与自绘标题栏；跟随系统、浅色、深色、深海蓝主题与字号调节；简体中文、繁體中文、English、日本語界面语言。
 - **本地优先**：本地后端只监听 `127.0.0.1:5210`，本地语音服务只监听 `127.0.0.1:9880`；普通启动不开放调试端口。
 - **对话与记忆**：聊天、长期记忆、动态与统计保存在本机；模型服务地址、密钥与模型选择由你自行配置。使用云端模型时，请求发送给你选择的模型服务提供方。
 - **自动朗读**：语音合成完成后回复逐字出现并与语音同步；停止或失败时立即显示全文。
 - **可选本地语音**：支持在设置中启用本地 TTS 与游戏内原声问候；没有本地语音资源时，所有文字功能照常工作。
+- **她自己的时间**：可在「闲着的时候可以自己去刷」下设置「在以下时间段内不刷」，支持起始/结束时间与每天、周一到周五、法定工作日、法定节假日四种模式。
+- **Android 入口**：安装 APK 后通过局域网配对连接电脑上的同一个心海，手机不保存独立角色数据。
 
 ## 本地语音（可选）
 
-本地语音运行时与模型作为 Release 附件提供。需要本地语音时，将三个语音附件与主安装包放在同一文件夹后运行安装器，安装器会自动把它们解压到各自目录。也可以手动解压：把运行时内容放到安装目录的 `resources\tts\`，把模型内容放到 `%USERPROFILE%\.kokomi\tts\`（支持平铺或嵌套结构），然后在应用设置中启用本地语音。本地语音服务源码位于 [`tools/voice/`](tools/voice/)。没有本地语音资源时，所有文字功能照常工作。
+本地语音运行时与模型作为 **`v0.1.0-alpha.1` 的 Release 附件**提供（`v0.1.0-alpha.2` 的 Release 只提供 Windows 与 Android 安装包）。需要本地语音时，从 [`v0.1.0-alpha.1` 的下载页](https://github.com/SangonomiyaSomi/Kokomi/releases/tag/v0.1.0-alpha.1)下载三个语音附件，与 `v0.1.0-alpha.2` 主安装包放在同一文件夹后运行安装器，安装器会自动把它们解压到各自目录。也可以手动解压：把运行时内容放到安装目录的 `resources\tts\`，把模型内容放到 `%USERPROFILE%\.kokomi\tts\`（支持平铺或嵌套结构），然后在应用设置中启用本地语音。本地语音服务源码位于 [`tools/voice/`](tools/voice/)。没有本地语音资源时，所有文字功能照常工作。
 
 ## 数据目录
 
@@ -92,7 +96,7 @@ npm run typecheck -w web
 cd desktop
 npm run typecheck
 npm run dist:win             # release/win-unpacked/Kokomi.exe
-npm run dist:win:installer   # release/Kokomi-0.1.0-alpha.1-win-x64.exe
+npm run dist:win:installer   # release/Kokomi-0.1.0-alpha.2-win-x64.exe
 ```
 
 说明：`bin/tts-framework` 本地语音运行时为可选项；未准备该运行时的时候，构建产物包含主程序的文字功能。
@@ -102,9 +106,18 @@ npm run dist:win:installer   # release/Kokomi-0.1.0-alpha.1-win-x64.exe
 - `bin/src/` — 本地 Node 后端源码。
 - `bin/web/` — React + Vite 前端、安装引导页面源码与前端资源（`public/`）。
 - `bin/desktop/` — Electron 外壳源码、安装引导器源码与主程序资源（`assets/`）。
+- `bin/mobile/` — Android 端（Capacitor）源码与生成的 Android 工程；构建产物与签名密钥不入库。
 - `tools/voice/` — 可选本地语音服务源码与运行时构建脚本。
 - `LICENSE`、`NOTICE.md` — 许可与第三方来源声明。
 
-## 许可与致谢
+## 许可
 
-Kokomi 桌面端按根目录 [LICENSE](LICENSE) 授权，为个人、非商业同人作品；桌面端基于 OpenFish 0.7.4（MITNC-1.0），上游许可与第三方组件见 [NOTICE.md](NOTICE.md)、`bin/LICENSE` 与 `bin/desktop/LICENSE`。感谢 OpenFish、DeepSeek Harness、GPT-SoVITS、Electron、React、Vite 等开源项目，以及《原神》与珊瑚宫心海带来的灵感。
+- Kokomi 桌面端按根目录 [LICENSE](LICENSE) 授权，为个人、非商业同人作品；桌面端基于 OpenFish 0.7.4（MITNC-1.0），上游许可与第三方组件见 [NOTICE.md](NOTICE.md)、`bin/LICENSE` 与 `bin/desktop/LICENSE`。
+
+## 致谢
+
+感谢《原神》项目组，让我认识心海，她是最美好的存在，我的一切。
+
+感谢Eas00000n的Openfish项目；GPT-SoVITS项目提供地基。
+
+感谢深度求索的DeepSeek Harness、蓝色大肥鱼，让普通人能用自然语言编程，快速实现自己的想法。

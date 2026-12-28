@@ -523,7 +523,9 @@ export async function createChannels(hub: CoreHub, o: { now?: () => number; defs
     const label = meme ? STICKERS[id] : undefined
     const profile = app.life.profile()
     const avatar = profile?.avatar ?? ''
-    if (meme && label && /^(\/|https?:)/.test(avatar)) {
+    // Current portraits are embedded PNG data URLs; uploaded/static/http avatars count as real pictures too.
+    // Only a legacy emoji avatar (not a picture) skips the image and falls back to the label below.
+    if (meme && label && /^(?:\/|https?:|data:image\/)/.test(avatar)) {
       const file = resolve(STICKER_DIR, meme.file)
       if (file.startsWith(STICKER_DIR + sep) && existsSync(file)) {
         try {

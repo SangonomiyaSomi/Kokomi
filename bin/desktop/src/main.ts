@@ -164,16 +164,16 @@ const petName = (id?: string) => (id && petOf(id)?.name) || info.mainName || t('
 let driver: BrowserDriver
 const startHidden = process.argv.includes('--hidden') || (mac && app.getLoginItemSettings().wasOpenedAtLogin)
 
-// ---------- local TTS on 127.0.0.1:9880 ----------
+// ---------- local TTS on 127.0.0.1:9881 ----------
 // 心海的声音由主程序内置的精简推理框架（resources/tts，开发检出 bin/tts-framework）里的 tts_server.py 提供；
 // 模型文件（四组权重 + 参考音色）由用户放入数据目录的 tts 文件夹（TTS_MODELS_DIR）。桌面壳与聊天后端并行地把它
 // 作为隐藏子进程启动（windowsHide：没有控制台黑框），模型首次加载约 10–20 秒。
 // 第五轮起，本地 TTS 不再拖住启动切换：窗口何时从星轨动画切到主页面只由启动动画的总时长决定（见下方 LOADING_*）。
 // 如果切入主页面时 TTS 还没有结论，则先进入主界面并记 ttsReloadPending；等 TTS 真正就绪时只向页面派发 window 事件
 // 'kokomi:tts-ready'（前端收到后重新读取语音状态），绝不整页 reload —— 整页刷新会打断已经开始的问候原声。
-// 彻底退出时结束它：只按本项目的子进程 PID / 命令行路径匹配（内置框架的 tts_server.py + 本实例的 --out + --port 9880）。
-const TTS_URL = 'http://127.0.0.1:9880'
-const TTS_PORT = 9880
+// 彻底退出时结束它：只按本项目的子进程 PID / 命令行路径匹配（内置框架的 tts_server.py + 本实例的 --out + --port 9881）。
+const TTS_URL = 'http://127.0.0.1:9881'
+const TTS_PORT = 9881
 
 // ---------- 启动星轨动画 → 主界面：由动画总时长主导（第五轮） ----------
 // LOADING_TOTAL_MS 必须与 src/loading.html 的 TOTAL（html[data-splash-total-ms]）完全一致；scripts/build.mjs 构建时会校验。
@@ -334,7 +334,7 @@ function onLoadingFailed() {
   if (revealEpoch === loadingEpoch && !pageShown) revealAt(loadingEpoch)
 }
 /**
- * 列出命令行确实是心海本地 TTS 的 python 进程：本程序内置框架的 tts_server.py + --port 9880 +
+ * 列出命令行确实是心海本地 TTS 的 python 进程：本程序内置框架的 tts_server.py + --port 9881 +
  * --out 指向本实例数据目录的 tts\output。只匹配本项目路径，不会碰其它项目或其它数据目录的测试 TTS。
  */
 function findProjectTtsPids(): Promise<number[]> {
@@ -347,7 +347,7 @@ function findProjectTtsPids(): Promise<number[]> {
     '$ids=@()',
     "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | ForEach-Object {",
     '  $c=[string]$_.CommandLine',
-    "  if($c -and $outNeedle -and $c.IndexOf($needle,[System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and $c.IndexOf($outNeedle,[System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and $c -match '--port\\s+9880'){ $ids += [int]$_.ProcessId }",
+    "  if($c -and $outNeedle -and $c.IndexOf($needle,[System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and $c.IndexOf($outNeedle,[System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and $c -match '--port\\s+9881'){ $ids += [int]$_.ProcessId }",
     '}',
     "($ids -join ',')",
   ].join('\n')
@@ -382,7 +382,7 @@ async function ensureTts() {
     mkdirSync(RUNTIME_DIR, { recursive: true })
     mkdirSync(SHELL_LOGS, { recursive: true })
   } catch {}
-  // 已在 9880 运行（例如外部手动起的本项目 TTS）：直接复用；退出时仍会按命令行匹配停止它
+  // 已在 9881 运行（例如外部手动起的本项目 TTS）：直接复用；退出时仍会按命令行匹配停止它
   if ((await ttsHealth()).ok) {
     log(`本地 TTS 已经在运行（${TTS_URL}），直接使用`)
     onTtsReady()
@@ -392,7 +392,7 @@ async function ensureTts() {
   const script = TTS_SCRIPT
   const outDir = KOKOMI_TTS_OUT
   if (!TTS_FRAMEWORK || !runtime || !script || !existsSync(runtime) || !existsSync(script)) {
-    onTtsUnavailable('没有找到内置的本地 TTS 推理框架（应为 ' + (TTS_FRAMEWORK || 'resources\\tts') + ' 下的 runtime/python.exe 与 tts_server.py；请重新安装 Kokomi）；文字聊天照常')
+    onTtsUnavailable(t('没有找到内置的本地 TTS 推理框架（应为 {dir} 下的 runtime/python.exe 与 tts_server.py；请重新安装 Kokomi）；文字聊天照常', { dir: TTS_FRAMEWORK || 'resources\\tts' }))
     return
   }
   // 模型由用户放入数据目录：四组权重 + 参考音色，缺任何一个都提前降级并明确告知缺什么、放到哪里。
@@ -419,7 +419,7 @@ async function ensureTts() {
     if (!ok) missingModels.push(label)
   }
   if (missingModels.length) {
-    onTtsUnavailable(`尚未安装本地语音模型：请把 TTS 模型文件放入 ${TTS_MODELS_DIR}（可直接平铺放在该目录下，或按 GPT_SoVITS/pretrained_models 与 resources/voices 的层级；缺少：${missingModels.join('、')}）；放好后重新打开 Kokomi 或点“刷新”。文字聊天照常`)
+    onTtsUnavailable(t('尚未安装本地语音模型：请把 TTS 模型文件放入 {dir}（可直接平铺放在该目录下，或按 GPT_SoVITS/pretrained_models 与 resources/voices 的层级；缺少：{missing}）；放好后重新打开 Kokomi 或点“刷新”。文字聊天照常', { dir: TTS_MODELS_DIR, missing: missingModels.join(t('、')) }))
     return
   }
   try { mkdirSync(outDir, { recursive: true }) } catch {}
@@ -432,7 +432,7 @@ async function ensureTts() {
     errFd = openSync(join(SHELL_LOGS, 'tts.err.log'), 'a')
     child = spawn(runtime, ['-I', script, '--framework', TTS_FRAMEWORK, '--models-dir', TTS_MODELS_DIR, '--port', String(TTS_PORT), '--out', outDir], { cwd: TTS_FRAMEWORK, windowsHide: true, stdio: ['ignore', outFd, errFd] })
   } catch (e) {
-    onTtsUnavailable('启动失败：' + String((e as Error)?.message ?? e))
+    onTtsUnavailable(t('启动失败：{msg}', { msg: String((e as Error)?.message ?? e) }))
     return
   } finally {
     for (const fd of [outFd, errFd]) {
@@ -457,7 +457,7 @@ async function ensureTts() {
     try { rmSync(join(RUNTIME_DIR, 'tts.pid'), { force: true }) } catch {}
     if (!quitting) {
       ttsReady = false
-      onTtsUnavailable('进程退出了')
+      onTtsUnavailable(t('进程退出了'))
     }
   })
   const startedAt = Date.now()
@@ -479,7 +479,7 @@ async function ensureTts() {
     }
   })()
 }
-/** 彻底退出时停止 TTS：自己启动的子进程树 + 命令行匹配本项目 tts_server.py --port 9880 的遗留进程。 */
+/** 彻底退出时停止 TTS：自己启动的子进程树 + 命令行匹配本项目 tts_server.py --port 9881 的遗留进程。 */
 async function stopTts() {
   if (ttsChild && ttsChild.pid && ttsChild.exitCode === null && ttsChild.signalCode === null) {
     log(`停止本地 TTS（PID ${ttsChild.pid}）`)
@@ -535,7 +535,7 @@ async function boot() {
   }
   log(`启动 ${app.getVersion()}，数据在 ${HOME}，壳数据在 ${USER_DATA}`)
   log(`桌面壳身份：${APP_NAME}（appId ${APP_ID}，打包运行=${app.isPackaged}）；项目目录 ${PROJECT_ROOT || '(未定位)'}；TTS 输出 ${KOKOMI_TTS_OUT || '(默认)'}`)
-  app.setAboutPanelOptions({ applicationName: APP_NAME, applicationVersion: app.getVersion(), copyright: 'Kokomi', credits: '心海 · Kokomi · 桌面版' })
+  app.setAboutPanelOptions({ applicationName: APP_NAME, applicationVersion: app.getVersion(), copyright: 'Kokomi', credits: t('心海 · Kokomi · 桌面版') })
   // 只读诊断入口（自动化验收 / 排查用；不含任何凭证）
   Object.assign(globalThis, {
     __kokomiDesktop: {
@@ -580,7 +580,7 @@ async function boot() {
     if (!other) break
     const version = other.port ? await serverVersion(other.port) : undefined
     const same = version === SERVER_VERSION
-    log(`同一个数据文件夹已经有 OpenFish 在运行（pid ${other.pid ?? '?'}，端口 ${other.port ?? '?'}，版本 ${version ?? '旧'}，这里是 ${SERVER_VERSION}）`)
+    log(`同一个数据文件夹已经有 Kokomi 在运行（pid ${other.pid ?? '?'}，端口 ${other.port ?? '?'}，版本 ${version ?? '旧'}，这里是 ${SERVER_VERSION}）`)
     const preset = process.env.OPENFISH_SHELL_DIALOG_ANSWER // automated tests answer without a modal box
     if (preset) await sleep(1500)
     const { response } = preset
@@ -872,7 +872,7 @@ function createWindow() {
   const first = { width: Math.max(320, Math.min(1120, wa.width - 24)), height: Math.max(240, Math.min(780, wa.height - 24)) }
   win = new BrowserWindow({
     ...(s ?? first),
-    minWidth: Math.min(360, first.width), minHeight: Math.min(520, first.height), show: false, title: '心海 · Kokomi', backgroundColor: bgNow(),
+    minWidth: Math.min(360, first.width), minHeight: Math.min(520, first.height), show: false, title: t('心海 · Kokomi'), backgroundColor: bgNow(),
     // macOS: traffic lights over the page. Windows: completely frameless; preload.ts draws the title strip and the
     // minimize / maximize / close buttons itself (no native titleBarOverlay, so no Windows theme-coloured buttons).
     ...(mac ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 12 } } : win32 ? { frame: false } : {}),
@@ -948,8 +948,8 @@ function createWindow() {
       state.trayHintShown = true
       saveState()
       new Notification({
-        title: `${petName()}还在`,
-        body: `窗口关了她也醒着，会主动找你。点${mac ? '屏幕右上角菜单栏' : '右下角托盘'}里的 ${APP_NAME} 图标可以打开窗口或彻底退出。`,
+        title: t('{name}还在', { name: petName() }),
+        body: t('窗口关了她也醒着，会主动找你。点{place}里的 {app} 图标可以打开窗口或彻底退出。', { place: mac ? t('屏幕右上角菜单栏') : t('右下角托盘'), app: APP_NAME }),
         silent: true,
       }).show()
     }
@@ -1181,7 +1181,7 @@ ipcMain.handle('shell:login:get', (e) => fromUs(e) && openAtLoginNow())
 ipcMain.handle('shell:login:set', (e, on: boolean) => {
   if (!fromUs(e)) return false
   const now = setOpenAtLogin(!!on)
-  if (on && !now) throw new Error('没能写入开机启动项：请确认使用的是打包后的 Kokomi 桌面程序（Kokomi.exe）。')
+  if (on && !now) throw new Error(t('没能写入开机启动项：请确认使用的是打包后的 Kokomi 桌面程序（Kokomi.exe）。'))
   return now
 })
 ipcMain.handle('shell:privacy', async (e, kind: string) => {
@@ -1208,6 +1208,10 @@ ipcMain.handle('shell:external', (e, url: string) => {
 ipcMain.handle('shell:her-browser', (e) => {
   if (!fromUs(e)) return false
   return driver.reveal(true)
+})
+ipcMain.handle('shell:her-login', async (e) => {
+  if (!fromUs(e)) return { ok: false }
+  return driver.openForLogin()
 })
 const MAX_SAVE_BYTES = 50 * 1024 * 1024
 ipcMain.handle('shell:save-file', async (e, filename: unknown, content: unknown) => {
@@ -1304,7 +1308,7 @@ function createTray() {
 }
 
 function statusLine(p?: ShellPet) {
-  if (attached) return `在另一个 ${APP_NAME} 里运行`
+  if (attached) return t('在另一个 {app} 里运行', { app: APP_NAME })
   if (!serverUrl) return t('正在醒来……')
   const text = p?.status || t('在')
   return text.length > 26 ? text.slice(0, 25) + '…' : text
@@ -1315,7 +1319,7 @@ function updateTray() {
   if (!tray) return
   const paused = !!state.proactivePaused
   const count = (n: number) => (n > 0 ? `  (${n})` : '')
-  const items: MenuItemConstructorOptions[] = [{ label: `打开 ${APP_NAME}`, click: () => showWindow() }]
+  const items: MenuItemConstructorOptions[] = [{ label: t('打开 {app}', { app: APP_NAME }), click: () => showWindow() }]
   const hatched = pets.filter((p) => p.onboarded)
   if (hatched.length > 1 || rooms.length) {
     items.push({ type: 'separator' })
@@ -1326,17 +1330,17 @@ function updateTray() {
   items.push(
     { type: 'separator' },
     {
-      label: pets.length > 1 ? t('暂停她们主动找你') : t('暂停她主动找你'), type: 'checkbox', checked: paused, enabled: !attached && !!serverUrl,
+      label: t('暂停她主动找你'), type: 'checkbox', checked: paused, enabled: !attached && !!serverUrl,
       click: () => void toggleProactive(!paused),
     },
     { label: t('开机时自动打开'), type: 'checkbox', checked: openAtLoginNow(), click: (i) => setOpenAtLogin(i.checked) },
     { type: 'separator' },
-    { label: `彻底退出 ${APP_NAME}`, click: () => app.quit() },
+    { label: t('彻底退出 {app}', { app: APP_NAME }), click: () => app.quit() },
   )
   tray.setContextMenu(Menu.buildFromTemplate(items))
   // tests read what the tray offers and where its icon is (a menu cannot be opened from a script)
   const n = unreadAll()
-  trayTooltip = n ? `${APP_NAME}：${n} 条新消息` : `${APP_NAME} · ${statusLine(hatched[0])}`
+  trayTooltip = n ? t('{app}：{n} 条新消息', { app: APP_NAME, n }) : `${APP_NAME} · ${statusLine(hatched[0])}`
   tray.setToolTip(trayTooltip)
   Object.assign(globalThis, {
     __openfishTray: {
@@ -1365,10 +1369,10 @@ async function toggleProactive(off: boolean) {
 function showAbout() {
   const opts: Electron.MessageBoxOptions = {
     type: 'info',
-    title: `关于 ${APP_NAME}`,
-    message: `${APP_NAME} · 心海`,
-    detail: `版本 ${app.getVersion()}\n\n心海（Kokomi）的桌面应用：Electron 原生窗口、系统托盘常驻、内嵌聊天界面与本地合成语音。\n许可：MITNC-1.0（衍生作品沿用同一许可，保留原许可声明，详见随附 LICENSE）。`,
-    buttons: ['好的'],
+    title: t('关于 {app}', { app: APP_NAME }),
+    message: t('{app} · 心海', { app: APP_NAME }),
+    detail: t('版本 {version}\n\n心海（Kokomi）的桌面应用：Electron 原生窗口、系统托盘常驻、内嵌聊天界面与本地合成语音。\n许可：MITNC-1.0（衍生作品沿用同一许可，保留原许可声明，详见随附 LICENSE）。', { version: app.getVersion() }),
+    buttons: [t('好的')],
     defaultId: 0,
     noLink: true,
   }
@@ -1448,7 +1452,7 @@ function buildMenu() {
       label: t('帮助'),
       role: 'help',
       submenu: [
-        { label: `关于 ${name}`, click: () => showAbout() },
+        { label: t('关于 {app}', { app: name }), click: () => showAbout() },
         { type: 'separator' },
         { label: t('打开数据文件夹'), click: () => void shell.openPath(HOME) },
         { label: t('打开日志文件夹'), click: () => void shell.openPath(join(HOME, 'logs')) },
@@ -1524,8 +1528,8 @@ async function serverVersion(port: number): Promise<number | undefined> {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 async function findOtherInstance(home: string): Promise<{ pid?: number; port?: number } | null> {
-  // round 3 keeps the list of pets in hub.db; an older version only opens the first pet's openfish.db
-  const dbs = [join(home, 'hub.db'), join(home, 'openfish.db')].filter((f) => existsSync(f))
+  // round 3 keeps the list of pets in hub.db; an older version only opens the first pet's kokomi.db
+  const dbs = [join(home, 'hub.db'), join(home, 'kokomi.db')].filter((f) => existsSync(f))
   if (!dbs.length) return null
   if (!win32) {
     const lsof = existsSync('/usr/sbin/lsof') ? '/usr/sbin/lsof' : 'lsof'
@@ -1546,7 +1550,7 @@ async function findOtherInstance(home: string): Promise<{ pid?: number; port?: n
     log(`没有别的 OpenFish 开着这份数据（${dbs.map((f) => f.slice(home.length + 1)).join('、')} 都没有 -shm）`)
     return null
   }
-  let port = 5210
+  let port = 5211
   try {
     port = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')).server?.port ?? port
   } catch {}
@@ -1582,7 +1586,7 @@ app.on('before-quit', (e) => {
   void (async () => {
     await driver?.close().catch(() => {})
     await quitChild()
-    // attached 到别的 Kokomi 实例时，后台与 TTS 属于那个实例，不能停；自己的实例则一并停掉本地 TTS（9880）。
+    // attached 到别的 Kokomi 实例时，后台与 TTS 属于那个实例，不能停；自己的实例则一并停掉本地 TTS（9881）。
     if (!attached) await stopTts()
     log('服务已停')
     writeDiag()

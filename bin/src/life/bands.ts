@@ -4,7 +4,6 @@ import type { Body, BodyBand } from '../types.ts'
 import { tk } from '../i18n/index.ts'
 
 export type BodyKind = 'energy' | 'fullness' | 'closeness'
-export const BANDS: BodyBand[] = ['very_low', 'low', 'mid', 'high', 'very_high']
 
 /** Lowest value of each band from 'low' up: [low, mid, high, very_high]. */
 const EDGES: Record<BodyKind, [number, number, number, number]> = {
@@ -29,6 +28,3 @@ export const BAND_LABEL: Record<BodyKind, Record<BodyBand, string>> = {
   energy: { very_low: tk('困得睁不开眼'), low: tk('累了'), mid: tk('还行'), high: tk('精神不错'), very_high: tk('精神满满') },
   closeness: { very_low: tk('有点生分'), low: tk('还不太熟'), mid: tk('熟了'), high: tk('很亲近'), very_high: tk('特别亲') },
 }
-
-/** Name of each meter, zh-CN keys. */
-export const BODY_LABEL: Record<BodyKind, string> = { energy: tk('精力'), fullness: tk('饱食'), closeness: tk('亲近') }

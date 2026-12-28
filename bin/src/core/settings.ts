@@ -7,6 +7,7 @@ import { kvGet, kvSet } from './db.ts'
 import { setLang, t, tk } from '../i18n/index.ts'
 import { HEADER_NAME, isMasked } from './config.ts'
 import { isProviderId, presetOf, sameOrigin } from './providers.ts'
+import { DEFAULT_QUIET_HOURS, QUIET_MODES, cleanQuietHours, isQuietTime } from './quiet-hours.ts'
 
 /** A setting the owner cannot have meant; the message is plain Chinese and names the setting. */
 export class SettingsError extends Error {}
@@ -65,6 +66,18 @@ const toolNames: Check = (v, l) => {
     }
   }
   return out
+}
+const quietHoursCheck: Check = (v, l) => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new SettingsError(t('「{label}」格式不对', { label: t(l) }))
+  const r = v as Record<string, unknown>
+  const enabled = r.enabled === undefined ? DEFAULT_QUIET_HOURS.enabled : bool(r.enabled, l)
+  const mode = r.mode === undefined ? DEFAULT_QUIET_HOURS.mode : oneOf([...QUIET_MODES])(r.mode, tk('适用日期'))
+  if (r.start !== undefined && !isQuietTime(r.start)) throw new SettingsError(t('「{label}」的时间格式不对，要写成 23:00 这样的 24 小时制', { label: t(l) }))
+  if (r.end !== undefined && !isQuietTime(r.end)) throw new SettingsError(t('「{label}」的时间格式不对，要写成 23:00 这样的 24 小时制', { label: t(l) }))
+  const start = (r.start === undefined ? DEFAULT_QUIET_HOURS.start : r.start) as string
+  const end = (r.end === undefined ? DEFAULT_QUIET_HOURS.end : r.end) as string
+  if (start === end) throw new SettingsError(t('开始时间和结束时间不能相同'))
+  return cleanQuietHours({ enabled, start, end, mode })
 }
 const CLEAR_KEY = '\0CLEAR'
 const headersCheck: Check = (v, l) => {
@@ -195,7 +208,7 @@ const RULES: Record<string, [string, Record<string, [string, Check]>]> = {
     showThinking: [tk('显示「她在想什么」'), bool], language: [tk('语言'), oneOf(['system', 'zh-CN', 'zh-TW', 'en', 'ja'])],
   }],
   computer: [tk('电脑操作'), {
-    enabled: [tk('她自己的浏览器窗口'), bool], desktop: [tk('让她用你真正的屏幕'), bool], maxMinutes: [tk('每次最多用多久'), num(0, 1440, true)], pace: [tk('浏览节奏'), oneOf(['fast', 'normal', 'slow'])], selfStart: [tk('闲着的时候可以自己去刷'), bool],
+    enabled: [tk('她自己的浏览器窗口'), bool], desktop: [tk('让她用你真正的屏幕'), bool], maxMinutes: [tk('每次最多用多久'), num(0, 1440, true)], pace: [tk('浏览节奏'), oneOf(['fast', 'normal', 'slow'])], selfStart: [tk('闲着的时候可以自己去刷'), bool], quietHours: [tk('在以下时间段内不刷'), quietHoursCheck],
     allowAll: [tk('浏览时全部自动允许'), bool], browserSound: [tk('内置浏览器默认开启声音'), bool], browserHidden: [tk('在后台刷，不弹出她的浏览器窗口'), bool],
   }],
   server: [tk('手机配对'), {

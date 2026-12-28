@@ -5,6 +5,7 @@ import {
   type Greeting, type GreetingDebugStatus, type GreetingKey, type GreetingPhase,
 } from './welcomeGreeting.ts'
 import './welcome-greeting.css'
+import { t } from '../i18n.ts'
 
 /**
  * 第五轮 · 进入主界面时的分时原声问候（深蓝水纹玻璃字幕条，克制、不挡输入与消息）。
@@ -300,7 +301,7 @@ export function WelcomeGreeting() {
               </svg>
             </span>
             <span className="wg-copy">
-              <span className="wg-title">{def.title}</span>
+              <span className="wg-title">{t(def.title)}</span>
               <span className="wg-line">{def.transcript}</span>
             </span>
             <span className="wg-ripple" aria-hidden="true" />

@@ -186,7 +186,11 @@ export async function startServer(base: App | CoreHub, opts: { port?: number; ho
   function extractToken(req: IncomingMessage, url: URL): string {
     const auth = req.headers.authorization
     if (typeof auth === 'string' && /^Bearer\s+/i.test(auth)) return auth.slice(auth.indexOf(' ') + 1).trim()
-    if (url.pathname === '/api/events' || url.pathname.startsWith('/files/')) {
+    // 手机通过 LAN 连接时：SSE、静态文件和语音 WAV 由 <audio>/<img>/EventSource 加载，不能携带 Authorization 头，
+    // 只对这些只读媒体端点接受查询参数里的配对 token；/api/voice/<id> 不包含 status/settings/cache 等管理端点。
+    const voiceClip = /^\/api\/voice\/([^/]+)$/.exec(url.pathname)
+    const isVoiceClip = !!voiceClip && !['status', 'settings', 'cache'].includes(voiceClip[1])
+    if (url.pathname === '/api/events' || url.pathname.startsWith('/files/') || isVoiceClip) {
       const qt = url.searchParams.get('token')?.trim()
       if (qt) return qt
     }
@@ -362,6 +366,8 @@ export async function startServer(base: App | CoreHub, opts: { port?: number; ho
     const m = req.method ?? 'GET'
     let cur: App | null = null
     const pet = () => (cur ??= hub.pet(q.get('pet')))
+    // 单角色：日记只属于心海；忽略旧的 ?pet= 选择。
+    const heartSea = () => hub.pet(hub.defaultPet() || 'main')
     const ag = () => pet().agent as CoreAgent
     if (path === '/api/ping' && m === 'GET') return send(res, 200, { ok: true, app: 'openfish', version: SERVER_VERSION, lan: app.config.get().server.lan })
     if (path === '/api/pair' && m === 'POST' && !a.lanOff) {
@@ -369,7 +375,7 @@ export async function startServer(base: App | CoreHub, opts: { port?: number; ho
       return tryPair(req, res, (await json(req)).pin)
     }
     if (a.lanOff) throw new HttpError(403, t('电脑上的 OpenFish 关掉了「允许手机连接」，要在电脑上打开「设置 → 手机配对」重新允许'))
-    if (!a.ok) throw new HttpError(401, t('这台设备还没配对。在电脑上打开 OpenFish →「设置」→「手机配对」，扫码或输入配对码'), { needPair: true })
+    if (!a.ok) throw new HttpError(401, t('这台设备还没配对。在电脑上打开 Kokomi →「设置」→「手机配对」，扫码或输入配对码'), { needPair: true })
     if (m !== 'GET' && m !== 'HEAD' && !a.originOk) throw new HttpError(403, t('来源不对，拒绝了这个请求'))
     const seg = path.split('/').filter(Boolean) // ['api', ...]
     const fixed =
@@ -521,7 +527,7 @@ export async function startServer(base: App | CoreHub, opts: { port?: number; ho
         if (seg.length !== 3) break
         const app = pet()
         const row = app.db.prepare('SELECT id, role, text FROM bubbles WHERE id = ?').get(id) as { id: string; role: string; text: string } | undefined
-        if (!row) throw new HttpError(404, '没有这条消息')
+        if (!row) throw new HttpError(404, t('没有这条消息'))
         try {
           const out = await getBubbleVoice(app, row)
           // 心海语音响应前先垫一小段数字静音：Windows 音频输出冷启动 / 空闲后第一次播放可能吞掉开头，
@@ -636,7 +642,7 @@ export async function startServer(base: App | CoreHub, opts: { port?: number; ho
         return send(res, 200, { ...maskedConfig(pet().config.get()), knowledge: pet().life.knowledge?.() })
       case 'PUT /api/knowledge': {
         const level = (await json(req)).level
-        if (!['kid', 'normal', 'ai'].includes(level)) throw new HttpError(400, t('认知档位只有三种：傻子、正常人、AI 助手'))
+        if (!['kid', 'normal', 'ai'].includes(level)) throw new HttpError(400, t('认知档位只有两种：正常人、AI 助手'))
         if (!pet().life.setKnowledge) throw new HttpError(503, t('这个版本还不能改认知档位'))
         const r = pet().life.setKnowledge!(level) as unknown
         ag().personaChanged()
@@ -915,10 +921,8 @@ export async function startServer(base: App | CoreHub, opts: { port?: number; ho
           return send(
             res,
             200,
-            await generateMoment(hub as CoreHub, {
-              petId: typeof b.petId === 'string' ? b.petId : undefined,
-              prompt: typeof b.prompt === 'string' ? b.prompt.slice(0, 200) : undefined,
-            }),
+            // 单角色：忽略旧客户端/旧数据里的 petId，固定由心海发布。
+            await generateMoment(hub as CoreHub, { prompt: typeof b.prompt === 'string' ? b.prompt.slice(0, 200) : undefined }),
           )
         } catch (e) {
           rethrowClient(e)
@@ -927,7 +931,7 @@ export async function startServer(base: App | CoreHub, opts: { port?: number; ho
       case 'POST /api/moments/:id': {
         if (seg[3] === 'like') {
           try {
-            return send(res, 200, toggleLikeMoment(hub as CoreHub, id, 'user'))
+            return send(res, 200, toggleLikeMoment(hub as CoreHub, id))
           } catch (e) {
             rethrowClient(e)
           }
@@ -941,7 +945,6 @@ export async function startServer(base: App | CoreHub, opts: { port?: number; ho
               res,
               200,
               await addMomentComment(hub as CoreHub, id, text.slice(0, 500), {
-                authorId: 'user',
                 ...(typeof b.replyToId === 'string' ? { replyToId: b.replyToId } : {}),
               }),
             )
@@ -955,14 +958,14 @@ export async function startServer(base: App | CoreHub, opts: { port?: number; ho
         deleteMoment(hub as CoreHub, id)
         return send(res, 200, { ok: true })
       case 'GET /api/diary':
-        return send(res, 200, listDiaries(pet(), Math.max(1, Math.min(90, Number(q.get('limit')) || 30))))
+        return send(res, 200, listDiaries(heartSea(), Math.max(1, Math.min(90, Number(q.get('limit')) || 30))))
       case 'POST /api/diary/generate': {
         const b = await json(req)
         try {
           return send(
             res,
             200,
-            await generateDiary(pet(), {
+            await generateDiary(heartSea(), {
               day: typeof b.day === 'string' ? b.day : undefined,
               force: !!b.force,
             }),
@@ -972,7 +975,7 @@ export async function startServer(base: App | CoreHub, opts: { port?: number; ho
         }
       }
       case 'DELETE /api/diary/:id':
-        deleteDiary(pet(), id)
+        deleteDiary(heartSea(), id)
         return send(res, 200, { ok: true })
       case 'GET /api/pair':
         if (!a.local) throw new HttpError(403, t('配对码只能在电脑本机上看'))

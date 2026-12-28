@@ -2,17 +2,18 @@
 // （bin/web 只通过接口拿到这些值，不直接 import 本文件。）
 import { KOKOMI_AVATAR_EMBEDDED } from './embedded-avatar.ts'
 export { KOKOMI_AVATAR_EMBEDDED }
+import { tk } from '../i18n/index.ts'
 
 /** 她唯一的名字；任何改名请求都会被拒绝，初始化与重置也写这个名字。 */
-export const KOKOMI_NAME = '珊瑚宫心海'
+export const KOKOMI_NAME = '珊瑚宫心海' // i18n-ok: fixed character name and stored value; shown through t() where localized
 /** 唯一内置头像的 id（GET /api/avatars 与 PUT /api/avatar 只认它）。 */
 export const KOKOMI_AVATAR_ID = 'kokomi'
 /** 静态内置头像地址（官方图/心海证件照 透明底.png 的静态副本）；新用户使用内嵌 data URL。 */
 export const KOKOMI_AVATAR = '/art/kokomi/avatar.png'
 /** 旧版静态内置头像路径（旧数据兼容；已删除旧原创图，读取时映射到新默认证件照头像）。 */
 export const KOKOMI_AVATAR_LEGACY = '/art/kokomi/avatar.jpg'
-/** 名字锁定时的统一错误文案（HTTP 403 / 工具拒绝 / 内部 setName 都用这一句）。 */
-export const NAME_LOCKED_MESSAGE = '名字固定为珊瑚宫心海，不能修改'
+/** 名字锁定时的统一错误文案（HTTP 403 / 工具拒绝 / 内部 setName 都用这一句）；调用方用 t()/tFor() 取当前语言。 */
+export const NAME_LOCKED_MESSAGE = tk('名字固定为珊瑚宫心海，不能修改')
 
 /** 唯一新内置头像：内嵌的官方图证件照（透明底 PNG）data URL（不依赖外部选择/上传）；接口与设置工具都从这里取。 */
 export const KOKOMI_BUILTIN_AVATARS = [{ id: KOKOMI_AVATAR_ID, url: KOKOMI_AVATAR_EMBEDDED, name: KOKOMI_NAME }] as const

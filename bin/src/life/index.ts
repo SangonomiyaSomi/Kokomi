@@ -5,6 +5,7 @@ import { careNote, crisis, low, optIn, optOut, urgent } from './care.ts'
 import { type Block, type DayPlan, keyAfter, planDay } from './day.ts'
 import { type Sheet, briefOf, buildSheet, characterBlock, effectiveRelation, factTokens, hasOldKnowledge, introFor, kokomiNameFor, knowledgeBlock, renderPersona, sheetLang, swapKnowledge, swapLang, swapRelation } from './persona.ts'
 import { HOBBIES } from './presets/index.ts'
+import { KOKOMI_TRAITS } from './kokomi-traits.ts'
 import { type Level, type ProRecord, chooseReason, gate, hungryReason } from './proactive.ts'
 import { type KnowledgeLevel, knowledgeLevel, questions } from './questions.ts'
 import { shape } from './shape.ts'
@@ -64,7 +65,7 @@ const FRESH: State = { affection: 55, mood: 0, moodAt: 0, wokeAt: 0, drowsyUntil
   crisisAt: 0, lowAt: 0, optedOut: false, affDay: '', affToday: 0, nextProAt: 0, bornAt: 0 }
 const AFFECTION_START: Record<string, number> = { friend: 58, roommate: 55, childhood: 65, pet: 62, lover: 72 }
 const DEFAULT_SEED = 20261217
-const PERSONA_VERSION = 4 // 4: 清理未编辑人设里的旧 OpenFish 软件名（“OpenFish 这个聊天软件” → “Kokomi 这个聊天软件”）
+const PERSONA_VERSION = 5 // 5: 心海性格参数（traits）；旧数据调整 traits，未编辑人设按新性格重渲染；4: 清理未编辑人设里的旧 OpenFish 软件名
 const CHAT_SHOW = 30 * MIN
 const CHAT_CONTEXT_HOLD = 45 * MIN
 const RECENT_CHAT_DOING: Record<Lang, (u: string) => string> = {
@@ -109,7 +110,8 @@ export function createLife(app: App, opts: LifeOpts = {}): Life {
   }
   /**
    * 旧版 OpenFish 默认开场白与默认签名的数据迁移（幂等）。
-   * 只替换「最早一条她的气泡」且文本严格等于旧默认模板展开后的文本；用户消息、后续聊天与自定义签名不会被改动。
+   * 只处理「最早一条她的气泡」且文本严格等于旧默认模板展开后的文本；用户消息、后续聊天与自定义签名不会被改动。
+   * 新版本保留首次欢迎语但不带“（能量+10）”附加语：命中旧默认模板的开场气泡及对应归档会按新文案替换。
    */
   function migrateLegacyOnboarding() {
     const prof = getKv<PetProfile | null>('profile', null)
@@ -121,34 +123,63 @@ export function createLife(app: App, opts: LifeOpts = {}): Life {
         if (next && next !== old) setKv('profile', { ...prof, tagline: next })
       }
     }
-    const first = db.prepare("SELECT id, text FROM bubbles WHERE role = 'pet' AND text <> '' ORDER BY ts ASC, rowid ASC LIMIT 1").get() as { id: string; text: string } | undefined
+    let first: { id: string; text: string } | undefined
+    try {
+      first = db.prepare("SELECT id, text FROM bubbles WHERE role = 'pet' AND text <> '' ORDER BY ts ASC, rowid ASC LIMIT 1").get() as { id: string; text: string } | undefined
+    } catch {
+      return // minimal databases without chat tables have no greeting to clean up
+    }
     if (!first) return
     const oldText = first.text
-    const names = Array.from(new Set([sheet.name, '珊瑚宫心海', '珊瑚宮心海', 'Kokomi'].filter(Boolean)))
-    const users = Array.from(new Set([sheet.userName || '', '你', 'you', 'あなた', '对方', '對方'].filter(Boolean)))
+    // 旧版欢迎语末尾带“（能量+10）”：保留欢迎语本身，只去掉附加语（四语，且不依赖用户名是否在 sheet 中）。
+    const plain = oldText.replace(/（能量\+10）$/, '').replace(/（エネルギー\+10）$/, '').replace(/ \(Energy \+10\)$/, '')
+    if (plain !== oldText) {
+      try { db.prepare('UPDATE bubbles SET text = ? WHERE id = ?').run(plain, first.id) } catch {}
+      try {
+        const rows = db.prepare('SELECT seq, llm_json FROM archive WHERE text = ?').all(oldText) as { seq: number; llm_json: string | null }[]
+        const upd = db.prepare('UPDATE archive SET text = ?, llm_json = ? WHERE seq = ?')
+        for (const r of rows) {
+          let j = r.llm_json
+          if (typeof j === 'string') {
+            try {
+              const o = JSON.parse(j) as { content?: unknown }
+              if (o && typeof o === 'object' && o.content === oldText) { o.content = plain; j = JSON.stringify(o) }
+              else if (j.includes(oldText)) j = j.split(oldText).join(plain)
+            } catch { j = j.split(oldText).join(plain) }
+          }
+          upd.run(plain, j, r.seq)
+        }
+      } catch {
+        // minimal archive tables may have no llm_json column: still update the visible text
+        try { db.prepare('UPDATE archive SET text = ? WHERE text = ?').run(plain, oldText) } catch {}
+      }
+      return
+    }
+    const names = Array.from(new Set([sheet.name, '珊瑚宫心海', '珊瑚宮心海', 'Kokomi'].filter(Boolean))) // i18n-ok: legacy intro migration candidates (her fixed names in four languages)
+    const users = Array.from(new Set([sheet.userName || '', '你', 'you', 'あなた', '对方', '對方'].filter(Boolean))) // i18n-ok: legacy intro migration candidates (second-person words in four languages)
     const templates = [
       // 简体中文（旧 INTROS / HAKIMI_INTROS）
-      '……唔，我是{N}。刚醒，脑子还有点懵',
-      '我叫{N}，以后就住这儿了。{u}多关照',
-      '终于出来了，壳里好挤。我是{N}，记住了没',
-      '{u}好呀，我是{N}。先说好，我饿了',
-      '是{u}把我孵出来的？那以后就归你管了。我叫{N}',
-      '唔……醒啦。我是{N}，{u}好呀，以后就拜托你照顾我啦',
-      '{u}好呀，我是{N}。刚搬进来还有点认生，不过有你在就不怕了',
-      '终于见到{u}啦，我叫{N}。偷偷说一句，我现在有点想吃小鱼干了喵',
-      '呀，是{u}把我叫醒的吗？我是{N}，以后每天都想跟你聊聊天',
-      '嗯……我是{N}，以后就住在这里啦。{u}有空的话多来看看我好不好',
+      '……唔，我是{N}。刚醒，脑子还有点懵', // i18n-ok: legacy intro template (memory migration data)
+      '我叫{N}，以后就住这儿了。{u}多关照', // i18n-ok: legacy intro template (memory migration data)
+      '终于出来了，壳里好挤。我是{N}，记住了没', // i18n-ok: legacy intro template (memory migration data)
+      '{u}好呀，我是{N}。先说好，我饿了', // i18n-ok: legacy intro template (memory migration data)
+      '是{u}把我孵出来的？那以后就归你管了。我叫{N}', // i18n-ok: legacy intro template (memory migration data)
+      '唔……醒啦。我是{N}，{u}好呀，以后就拜托你照顾我啦', // i18n-ok: legacy intro template (memory migration data)
+      '{u}好呀，我是{N}。刚搬进来还有点认生，不过有你在就不怕了', // i18n-ok: legacy intro template (memory migration data)
+      '终于见到{u}啦，我叫{N}。偷偷说一句，我现在有点想吃小鱼干了喵', // i18n-ok: legacy intro template (memory migration data)
+      '呀，是{u}把我叫醒的吗？我是{N}，以后每天都想跟你聊聊天', // i18n-ok: legacy intro template (memory migration data)
+      '嗯……我是{N}，以后就住在这里啦。{u}有空的话多来看看我好不好', // i18n-ok: legacy intro template (memory migration data)
       // 繁体中文
-      '……嗯，我是{N}。剛醒，腦袋還有點昏',
-      '我叫{N}，之後就住這裡了。{u}請多指教',
-      '終於出來了，殼裡面好擠。我是{N}，記住了沒',
-      '{u}好～我是{N}。先講好，我餓了',
-      '是{u}把我孵出來的？那以後就歸你管了。我叫{N}',
-      '唔……醒了。我是{N}，{u}好呀，以後就拜託你照顧我囉',
-      '{u}好呀，我是{N}。剛搬進來還有點認生，不過有你在就不怕了',
-      '終於見到{u}啦，我叫{N}。偷偷講一句，我現在有點想吃小魚乾了喵',
-      '呀，是{u}把我叫醒的嗎？我是{N}，以後每天都想跟你聊聊天',
-      '嗯……我是{N}，以後就住這裡囉。{u}有空的話多來看看我好不好',
+      '……嗯，我是{N}。剛醒，腦袋還有點昏', // i18n-ok: legacy intro template (memory migration data)
+      '我叫{N}，之後就住這裡了。{u}請多指教', // i18n-ok: legacy intro template (memory migration data)
+      '終於出來了，殼裡面好擠。我是{N}，記住了沒', // i18n-ok: legacy intro template (memory migration data)
+      '{u}好～我是{N}。先講好，我餓了', // i18n-ok: legacy intro template (memory migration data)
+      '是{u}把我孵出來的？那以後就歸你管了。我叫{N}', // i18n-ok: legacy intro template (memory migration data)
+      '唔……醒了。我是{N}，{u}好呀，以後就拜託你照顧我囉', // i18n-ok: legacy intro template (memory migration data)
+      '{u}好呀，我是{N}。剛搬進來還有點認生，不過有你在就不怕了', // i18n-ok: legacy intro template (memory migration data)
+      '終於見到{u}啦，我叫{N}。偷偷講一句，我現在有點想吃小魚乾了喵', // i18n-ok: legacy intro template (memory migration data)
+      '呀，是{u}把我叫醒的嗎？我是{N}，以後每天都想跟你聊聊天', // i18n-ok: legacy intro template (memory migration data)
+      '嗯……我是{N}，以後就住這裡囉。{u}有空的話多來看看我好不好', // i18n-ok: legacy intro template (memory migration data)
       // English
       "...mm, I'm {N}. just woke up, still a bit dazed",
       "I'm {N}. guess I live here now",
@@ -161,31 +192,31 @@ export function createLife(app: App, opts: LifeOpts = {}): Life {
       "oh, you're the one who woke me up? I'm {N}, come chat with me whenever you're free",
       "hi there, I'm {N}. guess this is my new home now—drop by and say hi sometimes, okay?",
       // 日本語
-      '……んぅ、わたし{N}。起きたばっかでまだ頭ぼーっとしてる',
-      '{N}だよ、これからここに住むね。{u}よろしく',
-      'やっと出てこられた、殻の中せまかったー。{N}だよ、覚えた？',
-      '{u}やっほー、{N}だよ。先に言っとくけど、おなかすいた',
-      '{who}がかえしてくれたの？じゃあこれからよろしくね。{N}だよ',
+      '……んぅ、わたし{N}。起きたばっかでまだ頭ぼーっとしてる', // i18n-ok: legacy intro template (memory migration data)
+      '{N}だよ、これからここに住むね。{u}よろしく', // i18n-ok: legacy intro template (memory migration data)
+      'やっと出てこられた、殻の中せまかったー。{N}だよ、覚えた？', // i18n-ok: legacy intro template (memory migration data)
+      '{u}やっほー、{N}だよ。先に言っとくけど、おなかすいた', // i18n-ok: legacy intro template (memory migration data)
+      '{who}がかえしてくれたの？じゃあこれからよろしくね。{N}だよ', // i18n-ok: legacy intro template (memory migration data)
       // v7 默认普通话问候（2026-12-28 之前写入的默认开场白；四语各三条）
-      '{u}，初次见面。我是{N}，以后请多指教。',
-      '{u}，你好。我是{N}，很高兴能与你相识。',
-      '{u}，从今天起，我会在这里。我是{N}，请多关照。',
-      '{u}，初次見面。我是{N}，以後請多指教。',
-      '{u}，你好。我是{N}，很高興能與你相識。',
-      '{u}，從今天起，我會在這裡。我是{N}，請多關照。',
+      '{u}，初次见面。我是{N}，以后请多指教。', // i18n-ok: legacy intro template (memory migration data)
+      '{u}，你好。我是{N}，很高兴能与你相识。', // i18n-ok: legacy intro template (memory migration data)
+      '{u}，从今天起，我会在这里。我是{N}，请多关照。', // i18n-ok: legacy intro template (memory migration data)
+      '{u}，初次見面。我是{N}，以後請多指教。', // i18n-ok: legacy intro template (memory migration data)
+      '{u}，你好。我是{N}，很高興能與你相識。', // i18n-ok: legacy intro template (memory migration data)
+      '{u}，從今天起，我會在這裡。我是{N}，請多關照。', // i18n-ok: legacy intro template (memory migration data)
       "{u}, nice to meet you. I'm {N}. I look forward to getting to know you.",
       "{u}, hello. I'm {N}. It's a pleasure to meet you.",
       "{u}, from today on, I'll be here. I'm {N}. Please take care of me.",
-      '{u}、初めまして。{N}です。これからよろしくお願いします。',
-      '{u}、こんにちは。{N}です。お会いできて嬉しいです。',
-      '{u}、今日からここにいます。{N}です。どうぞよろしく。',
+      '{u}、初めまして。{N}です。これからよろしくお願いします。', // i18n-ok: legacy intro template (memory migration data)
+      '{u}、こんにちは。{N}です。お会いできて嬉しいです。', // i18n-ok: legacy intro template (memory migration data)
+      '{u}、今日からここにいます。{N}です。どうぞよろしく。', // i18n-ok: legacy intro template (memory migration data)
     ]
     const olds = new Set<string>()
     for (const tpl of templates) {
       for (const n of names) {
         for (const u of users) {
           olds.add(tpl.replaceAll('{N}', n).replaceAll('{u}', u).replaceAll('{who}', u))
-          olds.add(tpl.replaceAll('{N}', n).replaceAll('{u}', `${u}、`).replaceAll('{who}', u))
+          olds.add(tpl.replaceAll('{N}', n).replaceAll('{u}', `${u}、`).replaceAll('{who}', u)) // i18n-ok: name-joining punctuation for the legacy Chinese/Japanese templates
         }
       }
     }
@@ -240,6 +271,17 @@ export function createLife(app: App, opts: LifeOpts = {}): Life {
   function migratePersona() {
     const v = getKv<number>('personaVersion', 1)
     if (v >= PERSONA_VERSION) return
+    // v5：保留 traits 机制，把旧数据里的旧值/中性值调整为心海性格参数。
+    if (v < 5) {
+      sheet = { ...sheet, traits: { ...KOKOMI_TRAITS } }
+      setKv('sheet', sheet)
+    }
+    if (v === 4) {
+      // v4 的未编辑人设里没有性格行；按心海参数重渲染。用户自己改过的人设保持原文，只更新 sheet.traits。
+      if (getKv('persona', null) && !getKv('personaEdited', false)) setKv('persona', renderPersona(sheet, characterFor(sheet) ?? undefined))
+      setKv('personaVersion', PERSONA_VERSION)
+      return
+    }
     if (v === 3) {
       // v4：未编辑过的人设按新模板重渲染（清理旧 OpenFish 软件名）；用户改过的人设原样保留。
       if (getKv('persona', null) && !getKv('personaEdited', false)) setKv('persona', renderPersona(sheet, characterFor(sheet) ?? undefined))
@@ -297,9 +339,9 @@ export function createLife(app: App, opts: LifeOpts = {}): Life {
     const l = sheetLang(s)
     void s
     if (l === 'en') return 'Kokomi — a quiet girl who loves reading and the sea.'
-    if (l === 'zh-TW') return '心海，喜歡讀書，也喜歡看海。'
-    if (l === 'ja') return '心海——読書と海が好きな女の子。'
-    return '心海，喜欢读书，也喜欢看海。'
+    if (l === 'zh-TW') return '心海，喜歡讀書，也喜歡看海。' // i18n-ok: her default signature is already written in the pet's own language
+    if (l === 'ja') return '心海——読書と海が好きな女の子。' // i18n-ok: her default signature is already written in the pet's own language
+    return '心海，喜欢读书，也喜欢看海。' // i18n-ok: her default signature is already written in the pet's own language
   }
 
   // ---------- the day ----------

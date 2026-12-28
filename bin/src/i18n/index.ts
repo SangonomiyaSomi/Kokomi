@@ -148,7 +148,3 @@ export function fmtDuration(ms: number, lang: Lang = current): string {
   const [H, M] = lang === 'zh-TW' ? ['小時', '分鐘'] : ['小时', '分钟']
   return h ? (r ? `${h} ${H} ${r} ${M}` : `${h} ${H}`) : `${m} ${M}`
 }
-/** 'a, b and c' / 'a、b 和 c' / 'a、b 和 c' */
-export function fmtList(items: string[], lang: Lang = current): string {
-  return new Intl.ListFormat(locale(lang), { type: 'conjunction' }).format(items)
-}

@@ -157,15 +157,15 @@ export const api = {
   checkUpdate: (force = false) => r<import('../../src/types.ts').UpdateInfo>('GET', '/api/update' + (force ? '?force=1' : '')),
   dismissUpdate: (version: string) => r<{ ok: boolean }>('POST', '/api/update/dismiss', { version }),
   moments: (limit = 30) => r<import('../../src/types.ts').MomentPost[]>('GET', '/api/moments' + q({ limit })),
-  createMoment: (opts: { petId?: string; prompt?: string } = {}) => r<import('../../src/types.ts').MomentPost>('POST', '/api/moments', opts),
+  createMoment: (opts: { prompt?: string } = {}) => r<import('../../src/types.ts').MomentPost>('POST', '/api/moments', opts),
   likeMoment: (id: string) => r<import('../../src/types.ts').MomentPost>('POST', `/api/moments/${enc(id)}/like`, {}),
   commentMoment: (id: string, text: string, replyToId?: string) =>
     r<import('../../src/types.ts').MomentPost>('POST', `/api/moments/${enc(id)}/comment`, { text, ...(replyToId ? { replyToId } : {}) }),
   deleteMoment: (id: string) => r<{ ok: boolean }>('DELETE', `/api/moments/${enc(id)}`),
-  diaryList: (pet?: string, limit = 30) => r<import('../../src/types.ts').DiaryEntry[]>('GET', '/api/diary' + q({ limit }), undefined, undefined, pet),
-  generateDiary: (opts: { day?: string; force?: boolean } = {}, pet?: string) =>
-    r<import('../../src/types.ts').DiaryEntry>('POST', '/api/diary/generate', opts, undefined, pet),
-  deleteDiary: (day: string, pet?: string) => r<{ ok: boolean }>('DELETE', `/api/diary/${enc(day)}`, undefined, undefined, pet),
+  diaryList: (limit = 30) => r<import('../../src/types.ts').DiaryEntry[]>('GET', '/api/diary' + q({ limit })),
+  generateDiary: (opts: { day?: string; force?: boolean } = {}) =>
+    r<import('../../src/types.ts').DiaryEntry>('POST', '/api/diary/generate', opts),
+  deleteDiary: (day: string) => r<{ ok: boolean }>('DELETE', `/api/diary/${enc(day)}`),
 
   // ---------- custom sticker pack ----------
   stickers: () => r<CustomSticker[]>('GET', '/api/stickers'),

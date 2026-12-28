@@ -442,7 +442,7 @@ export function Stats() {
       )}
 
       <p className="hint st-foot">
-        {filled ? t('从 {date} 开始按天记；更早的是从她们自己的记录里补上的。', { date: counted }) : t('从 {date} 开始记。', { date: counted })}
+        {filled ? t('从 {date} 开始按天记；更早的是从她自己的记录里补上的。', { date: counted }) : t('从 {date} 开始记。', { date: counted })}
         {' '}{t('不显示钱：每家服务商的价格不一样，也会变。')}
       </p>
     </section>

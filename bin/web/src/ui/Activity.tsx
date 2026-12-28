@@ -114,12 +114,10 @@ export function ActivityBar() {
 }
 
 const GO: [string, IconName, string, string, { kind: Activity['kind']; goal: string; url?: string }][] = [
-  ['douyin', 'play', tk('刷抖音'), tk('边看边跟你说感受'), { kind: 'douyin', goal: tk('刷一会儿抖音，看到什么有意思的就跟我说说你的感受') }],
-  ['bili', 'tv', tk('逛 B 站'), tk('看看首页推荐'), { kind: 'browse', goal: tk('逛逛 B 站，看到好玩的跟我说说'), url: 'https://www.bilibili.com' }],
-  ['tieba', 'list', tk('看贴吧'), tk('看看大家在聊什么'), { kind: 'browse', goal: tk('看看贴吧里大家在聊什么，跟我说说'), url: 'https://tieba.baidu.com' }],
-  ['youtube', 'play', tk('看 YouTube'), tk('看看推荐视频和 Shorts'), { kind: 'browse', goal: tk('看看 YouTube 首页推荐和 Shorts，看到有意思的跟我说说'), url: 'https://www.youtube.com' }],
-  ['x', 'x', tk('刷 X'), tk('看看时间线和热议'), { kind: 'browse', goal: tk('刷刷 X 时间线，看看大家在聊什么有意思的，跟我说说'), url: 'https://x.com' }],
-  ['instagram', 'camera', tk('刷 Instagram'), tk('看看动态和 Reels'), { kind: 'browse', goal: tk('刷刷 Instagram 动态和 Reels，看到好看的或有意思的跟我说说'), url: 'https://www.instagram.com' }],
+  ['bili', 'tv', tk('逛B站'), tk('看看首页推荐'), { kind: 'browse', goal: tk('逛逛 B 站，看到好玩的跟我说说'), url: 'https://www.bilibili.com' }],
+  ['instagram', 'camera', tk('刷Instagram'), tk('看看动态和 Reels'), { kind: 'browse', goal: tk('刷刷 Instagram 动态和 Reels，看到好看的或有意思的跟我说说'), url: 'https://www.instagram.com' }],
+  ['x', 'x', tk('刷X'), tk('看看时间线和热议'), { kind: 'browse', goal: tk('刷刷 X 时间线，看看大家在聊什么有意思的，跟我说说'), url: 'https://x.com' }],
+  ['youtube', 'play', tk('看Youtube'), tk('看看推荐视频和 Shorts'), { kind: 'browse', goal: tk('看看 YouTube 首页推荐和 Shorts，看到有意思的跟我说说'), url: 'https://www.youtube.com' }],
 ]
 
 /** 「让她去…」: send her off to scroll or read something; she tells you about it in the chat. */
@@ -167,6 +165,10 @@ export function GoMenu({ onClose }: { onClose: () => void }) {
               <span><b>{t(label)}</b><small>{t(desc)}</small></span>
             </button>
           ))}
+          <div className="go-item go-custom">
+            <span className="go-ic"><Icon name="link" size={20} /></span>
+            <span><b>{t('自定义网址')}</b><small>{t('输入任意网址')}</small></span>
+          </div>
           <form className="go-url" onSubmit={e => { e.preventDefault(); openUrl() }}>
             <input value={url} onChange={e => setUrl(e.target.value)} placeholder={t('打开网址，比如 zhihu.com')} aria-label={t('网址')} inputMode="url" />
             <button type="submit" className="btn small" disabled={!url.trim()}>{t('去看')}</button>

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { api } from '../api.ts'
 import { boot, errText, openPet, toast, useStore } from '../store.ts'
-import { inspectStandaloneBackup, isMobileApp, pullLanBackupToStandalone, setMobileMode, useMobileMode } from '../mobile/bridge.ts'
+import { isMobileApp } from '../mobile/bridge.ts'
 import { coarsePointer, petName } from '../util.ts'
 import { Icon } from '../icons.tsx'
-import { t, tk } from '../i18n.ts'
+import { t } from '../i18n.ts'
 
 interface DesktopShellBridge {
   saveFile?: (filename: string, content: string) => Promise<{ saved: boolean; canceled?: boolean; path?: string; error?: string }>
@@ -55,18 +55,14 @@ export function BackupSection() {
   const onboarded = useStore(s => s.pets.find(p => p.id === s.petId)?.onboarded ?? !!s.profile)
   const name = petName(profile)
   const mobileApp = isMobileApp()
-  const mobileMode = useMobileMode()
 
   const [exporting, setExporting] = useState(false)
   const [importing, setImporting] = useState(false)
-  const [pulling, setPulling] = useState(false)
-  const [copiedToStandalone, setCopiedToStandalone] = useState(false)
   const [shareable, setShareable] = useState<{ filename: string; json: string } | null>(null)
   const [copyable, setCopyable] = useState<{ filename: string; json: string } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    setCopiedToStandalone(false)
     setShareable(null)
     setCopyable(null)
   }, [petId, onboarded])
@@ -77,7 +73,7 @@ export function BackupSection() {
     try {
       const backup = await api.exportBackup(petId)
       const json = JSON.stringify(backup, null, 2)
-      const filename = `openfish-save-${safeFileName(backup.pet?.profile?.name || name, petId)}-${formatDateStamp()}.json`
+      const filename = `kokomi-save-${safeFileName(backup.pet?.profile?.name || name, petId)}-${formatDateStamp()}.json`
       const m = backup.memories?.length ?? 0
       const c = backup.messages?.length ?? 0
 
@@ -187,20 +183,15 @@ export function BackupSection() {
 
       const backupObj = parsed as { pet?: { profile?: { name?: string }; syncId?: string }; memories?: unknown[]; messages?: unknown[] }
       if (onboarded) {
-        const sameIdentity = mobileApp && mobileMode === 'standalone'
-          ? inspectStandaloneBackup(parsed, petId).sameIdentity
+        const memCount = Array.isArray(backupObj.memories) ? backupObj.memories.length : 0
+        const msgCount = Array.isArray(backupObj.messages) ? backupObj.messages.length : 0
+        const ok = typeof window !== 'undefined' && typeof window.confirm === 'function'
+          ? window.confirm(t(
+              '这份存档与当前角色「{target}」不是同一个角色标识。继续覆盖将替换「{target}」的人设，并合并 {m} 条记忆和 {c} 条聊天记录。确定要覆盖吗？',
+              { target: name, m: memCount, c: msgCount },
+            ))
           : false
-        if (!sameIdentity) {
-          const memCount = Array.isArray(backupObj.memories) ? backupObj.memories.length : 0
-          const msgCount = Array.isArray(backupObj.messages) ? backupObj.messages.length : 0
-          const ok = typeof window !== 'undefined' && typeof window.confirm === 'function'
-            ? window.confirm(t(
-                '这份存档与当前角色「{target}」不是同一个角色标识。继续覆盖将替换「{target}」的人设，并合并 {m} 条记忆和 {c} 条聊天记录。确定要覆盖吗？',
-                { target: name, m: memCount, c: msgCount },
-              ))
-            : false
-          if (!ok) return
-        }
+        if (!ok) return
       }
 
       // 导入只恢复内容到当前角色（界面不提供新建角色选项；不会更换 petId）。
@@ -218,34 +209,6 @@ export function BackupSection() {
     } finally {
       setImporting(false)
     }
-  }
-
-  const onPullToStandalone = async () => {
-    if (pulling) return
-    setPulling(true)
-    setCopiedToStandalone(false)
-    try {
-      const res = await pullLanBackupToStandalone(petId)
-      setCopiedToStandalone(true)
-      const msgKey = res.matchedBy === 'syncId'
-        ? tk('已同步「{name}」到手机单机模式（新增 {m} 条记忆、{c} 条聊天记录）')
-        : tk('已复制到手机单机模式（{m} 条记忆、{c} 条聊天记录）')
-      toast(t(msgKey, {
-        name: res.name || name,
-        m: res?.importedMemories ?? 0,
-        c: res?.importedMessages ?? 0,
-      }))
-    } catch (err) {
-      setCopiedToStandalone(false)
-      toast(errText(err), 'error')
-    } finally {
-      setPulling(false)
-    }
-  }
-
-  const onSwitchStandalone = () => {
-    setMobileMode('standalone')
-    void boot()
   }
 
   return (
@@ -286,37 +249,6 @@ export function BackupSection() {
         )}
       </div>
 
-      {mobileApp && mobileMode === 'lan' && (
-        <div
-          style={{
-            marginTop: 16,
-            padding: '14px 16px',
-            borderRadius: 12,
-            border: '1px solid color-mix(in srgb, var(--accent) 28%, var(--line))',
-            background: 'var(--accent-soft)',
-          }}
-        >
-          <p className="hint" style={{ margin: '0 0 10px', color: 'var(--text)' }}>
-            {t('把电脑上「{name}」的人设、记忆和记录直接复制到手机本地，电脑关机后也能在手机单机继续聊。', { name })}
-          </p>
-          <div className="row-actions" style={{ flexWrap: 'wrap', gap: 10 }}>
-            <button
-              type="button"
-              className="btn primary"
-              disabled={pulling || !onboarded}
-              onClick={() => void onPullToStandalone()}
-            >
-              <Icon name="phone" size={16} />
-              <span>{pulling ? t('正在复制存档…') : t('一键保存到手机单机模式')}</span>
-            </button>
-            {copiedToStandalone && (
-              <button type="button" className="btn" onClick={onSwitchStandalone}>
-                <span>{t('立即切到手机单机')}</span>
-              </button>
-            )}
-          </div>
-        </div>
-      )}
     </section>
   )
 }

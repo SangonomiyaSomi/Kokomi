@@ -239,7 +239,7 @@ export function listDiaries(app: App, limit = 30): DiaryEntry[] {
 
 export async function generateDiary(app: App, opts?: { day?: string; force?: boolean }): Promise<DiaryEntry> {
   const profile = safe(() => app.life.profile(), null)
-  if (!profile) throw diaryError(t('还没有孵化好的角色，暂时没有日记'), 400)
+  if (!profile) throw diaryError(t('心海还没有孵化好，暂时没有日记'), 400)
 
   ensureDiaryTable(app.db)
   const petId = app.petId ?? 'main'

@@ -1,7 +1,22 @@
-﻿; Kokomi Windows installer hooks for electron-builder.
-; Interactive install/uninstall uses the WebView2 guide in assets/guide; silent/update calls run without the guide.
-; Optional local TTS runtime/model archives placed next to the installer are extracted to the install/data directories.
-; Saved as UTF-8 with BOM so NSIS reads Chinese strings correctly.
+﻿; Kokomi additions to the Windows installer (electron-builder includes this file, see "nsis.include" in package.json).
+; Local acceptance build 0.1.0-alpha.1 (2026-12-27, v3): one-click per-user installer with the WebView2 transparent
+; constellation guide that reuses the SAME React <ConstellationSplash /> built for Electron startup / Onboarding finishing.
+;   Install:   run installer -> customInit releases assets/guide (KokomiGuide.exe + WebView2 SDK + guide.html/assets/art)
+;              to %TEMP%\KokomiGuide-<pid>, starts KokomiGuide.exe --mode install --signal --installdir --pid, then
+;              calls SetSilent silent and waits (no NSIS window ever appears) for the guide's signal files:
+;                <signal>\reject -> "本次拒绝": remove temp guide, Quit (nothing installed).
+;                <signal>\accept -> "迎接心海": NSIS keeps installing silently in the background (files, shortcuts)
+;              while the guide keeps showing the star-track animation / waiting text. No TTS attachments are bundled in this local package. When the installer process exits,
+;              the guide verifies Kokomi.exe exists, fades its page out and starts <installdir>\Kokomi.exe itself
+;              (inherits the installer environment), so the first launch shows the React startup star-track.
+;   Uninstall: electron-builder's uninstaller is moved to <installdir>\guide\Kokomi-uninstall-core.exe and the guide's
+;              assets are installed into <installdir>\guide\. "Uninstall Kokomi.exe" (same registry UninstallString) is a
+;              copy of KokomiGuide.exe; as a wrapper it copies guide\ to %TEMP%\KokomiUninstallGuide-<pid>, launches the
+;              copy with --mode uninstall --installdir <dir> and exits. The WebView2 guide shows the all-lit constellation +
+;              "心海，不希望你离开…" -> click -> custom dialog "下次再见" / "本次拒绝". "本次拒绝" exits; "下次再见"
+;              plays the reverse un-light animation with "心海，期待与你再次同行…" while running the core uninstaller
+;              silently (/S), keeps the guide on screen until uninstall finishes, then fades out and exits.
+;   Silent/upgrade calls (/S, --updated) never show the guide. Saved as UTF-8 with BOM so NSIS reads Chinese correctly.
 
 ManifestDPIAware true
 !ifndef BUILD_UNINSTALLER
@@ -14,7 +29,7 @@ Var KokomiModelsTmp
 !endif
 SetFont /LANG=2052 "Microsoft YaHei UI" 9   ; zh_CN
 
-!define KOKOMI_GUIDE_DIR "${BUILD_RESOURCES_DIR}\guide"
+!define KOKOMI_GUIDE_DIR "D:\Github Library\SangonomiyaKokomi\bin\desktop\assets\guide"
 
 ; Never ask "for me or for everyone": always for this user, without admin rights.
 !macro customInstallMode
@@ -175,9 +190,9 @@ SetFont /LANG=2052 "Microsoft YaHei UI" 9   ; zh_CN
   RMDir "$LOCALAPPDATA\openfish-desktop-updater"
   Delete "$LOCALAPPDATA\kokomi-desktop-updater\installer.exe"
   RMDir "$LOCALAPPDATA\kokomi-desktop-updater"
-  ; remove installed guide resources (core copy) and leftover install-time signal/guide temp folders.
-  ; (The running uninstall guide's own temp copy is removed by KokomiGuide.exe after it exits.)
-  ; remove the optional local TTS runtime; user voice models stay in the data folder.
+  ; v4: remove installed guide resources (core copy) and leftover install-time signal/guide temp folders.
+  ; (The currently running uninstall guide's own temp copy is removed by KokomiGuide.exe after it exits.)
+  ; v10: remove the extracted local TTS runtime (~9 GB); user models live in %USERPROFILE%\.kokomi\tts and are kept
   RMDir /r "$INSTDIR\resources\tts"
   RMDir /r "$INSTDIR\guide"
   RMDir /r "$TEMP\KokomiSignals"
@@ -185,11 +200,4 @@ SetFont /LANG=2052 "Microsoft YaHei UI" 9   ; zh_CN
   ; leftover temporary copies of the uninstall guide
   Delete "$TEMP\KokomiUninstallGuide-*.exe"
   Delete "$TEMP\KokomiGuide.log"
-  ; shortcuts created by the installer (desktop and Start Menu; product shortcut name is Kokomi)
-  SetShellVarContext current
-  Delete "$DESKTOP\Kokomi.lnk"
-  Delete "$SMPROGRAMS\Kokomi.lnk"
-  Delete "$APPDATA\Microsoft\Windows\Start Menu\Programs\Kokomi.lnk"
-  Delete "$PROFILE\Desktop\Kokomi.lnk"
-  Delete "$PROFILE\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Kokomi.lnk"
 !macroend

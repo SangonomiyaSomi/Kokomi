@@ -16,7 +16,7 @@ r"""心海常驻语音服务（零样本 GPT-SoVITS，v5turbo）。
 运行（主程序自带精简推理框架：<framework> 为内置框架目录，<models-dir> 为用户模型目录）：
 
     <framework>/runtime/python.exe -I <framework>/tts_server.py \
-        --framework <framework> --models-dir %USERPROFILE%\.kokomi\tts --port 9880
+        --framework <framework> --models-dir %USERPROFILE%\.kokomi\tts --port 9881
 
 模型文件（四组权重 + 参考音色）由用户放入 <models-dir>，相对结构如下：
     GPT_SoVITS/pretrained_models/s1v3.ckpt
@@ -26,7 +26,7 @@ r"""心海常驻语音服务（零样本 GPT-SoVITS，v5turbo）。
     resources/voices/974e96f48b5147dd.wav / .json
 推理框架（运行时、GPT-SoVITS 推理代码、文本前端与 vocoder 等基础资源）随主程序内置。
 
-接口：
+接口（详见 docs/history/2026-12-28-TTS本地语音服务-v12.md）：
     GET  /health
     POST /v1/tts              JSON: {"text": "...", "seed": 42}  -> audio/wav
     GET  /v1/requests/<id>    单个请求的元数据
@@ -689,7 +689,7 @@ def main() -> int:
     parser.add_argument("--models-dir", default=None, help="用户模型目录（默认：KOKOMI_TTS_MODELS 或 %USERPROFILE%\\.kokomi\\tts）")
     parser.add_argument("--out", default=None, help="输出目录（默认：模型目录下的 output）")
     parser.add_argument("--host", default="127.0.0.1", help="只允许回环地址：127.0.0.1 / localhost / ::1")
-    parser.add_argument("--port", type=int, default=9880, help="监听端口（默认 9880）")
+    parser.add_argument("--port", type=int, default=9881, help="监听端口（默认 9881）")
     parser.add_argument("--max-chars", type=int, default=DEFAULT_MAX_CHARS, help="单次请求最大字符数（默认 600）")
     parser.add_argument("--max-body-bytes", type=int, default=DEFAULT_MAX_BODY_BYTES, help="请求体最大字节数（默认 65536）")
     parser.add_argument("--no-stack-fix", action="store_true", help="关闭叠词「X一X」轻声修正（仅作对照；默认开启）")

@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { t, tk } from '../i18n.ts'
 import { SPLASH_TOTAL_MS } from './constellationTimeline.ts'
 import splashR8Html from './splash-r8.html?raw'
 import './constellation-splash.css'
@@ -6,7 +7,7 @@ import './constellation-splash.css'
 export * from './constellationTimeline.ts'
 
 /** 底部极简状态文案（与 r8 星轨渲染页一致：两个省略号字符）。 */
-export const SPLASH_CAPTION = '心海，正在醒来……'
+export const SPLASH_CAPTION = tk('心海，正在醒来……')
 
 /**
  * 星轨变体：
@@ -28,7 +29,7 @@ export type SplashVariant = 'play' | 'run' | 'idle' | 'lit' | 'reverse'
  * 外壳仍保留 .cs-splash 钩子（引导器通过 .guide-scene .cs-splash 透明化外层背景；外层透明后 iframe 的
  * guide 模式同样透明），并通过 variant 决定播放形态。
  */
-export function ConstellationSplash({ caption = SPLASH_CAPTION, variant = 'play' }: { caption?: string; variant?: SplashVariant }) {
+export function ConstellationSplash({ caption = t(SPLASH_CAPTION), variant = 'play' }: { caption?: string; variant?: SplashVariant }) {
   const html = useMemo(() => splashR8Html
     .replace('"__KOKOMI_R8_VARIANT__"', JSON.stringify(variant))
     .replace('"__KOKOMI_R8_GUIDE__"', JSON.stringify(variant === 'play' ? '' : '1')), [variant])
@@ -44,7 +45,7 @@ export function ConstellationSplash({ caption = SPLASH_CAPTION, variant = 'play'
       data-splash-variant={variant}
       data-splash-total-ms={SPLASH_TOTAL_MS}
     >
-      <iframe className="cs-r8-frame" title={caption || '心海星轨'} srcDoc={html} aria-hidden="true" tabIndex={-1} scrolling="no" />
+      <iframe className="cs-r8-frame" title={caption || t('心海星轨')} srcDoc={html} aria-hidden="true" tabIndex={-1} scrolling="no" />
     </div>
   )
 }

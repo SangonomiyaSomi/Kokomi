@@ -3,7 +3,7 @@ import { api } from '../api.ts'
 import type { ArchiveHit, MemoryItem, MemoryKind } from '../api.ts'
 import { errText, toast, useStore } from '../store.ts'
 import { Icon } from '../icons.tsx'
-import { dayLabel, hm, petName } from '../util.ts'
+import { dayLabel, hm, petName, stickerName } from '../util.ts'
 import { Dialog } from './Viewer.tsx'
 import { t, uiLang } from '../i18n.ts'
 
@@ -142,7 +142,7 @@ function MemoryList() {
       {!err && items && current.length === 0 && superseded.length === 0 && (
         <div className="state empty">
           {/* 第四轮：空状态换成心海新的「疑惑」表情（public/art/memes/sp1_9.gif）；残留的旧 Q 版角色图（旧贴图 huh）已删除。 */}
-          <img className="mem-empty-sticker" src="/art/memes/sp1_9.gif" alt="疑惑" width={140} height={140} draggable={false} />
+          <img className="mem-empty-sticker" src="/art/memes/sp1_9.gif" alt={stickerName('sp1_9')} width={140} height={140} draggable={false} />
           <p>{dq ? t('没找到和「{q}」有关的记忆。', { q: dq }) : t('{name}还没记住什么。多聊聊天，她会自己记下重要的事。', { name: petName(profile) })}</p>
         </div>
       )}

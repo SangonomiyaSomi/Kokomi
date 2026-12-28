@@ -7,6 +7,7 @@ import { personaBrief } from '../life/index.ts'
 import { createSession, type Session } from './session.ts'
 import { siteFor, siteName } from './sites.ts'
 import { youWord } from '../life/lang/index.ts'
+import { isQuietHoursNow } from '../core/quiet-hours.ts'
 
 export interface ActivityOpts {
   timeScale?: number // tests: 0.01 makes every wait 100x shorter
@@ -25,7 +26,7 @@ export type ActivityModule = ActivityApi & {
   shutdown(): Promise<void>
   /** The driver a single `computer` tool step uses. */
   driver(kind: 'browser' | 'desktop'): ScreenDriver | undefined
-  /** Free time: maybe go scroll Douyin by herself (only with config.computer.selfStart). Runs on a timer; exposed for tests. */
+  /** Free time: maybe go browse Bilibili by herself (only with config.computer.selfStart). Runs on a timer; exposed for tests. */
   idleTick(): Promise<boolean>
   /** Desktop control is approved once per app run. */
   approveDesktop(signal?: AbortSignal): Promise<boolean>
@@ -36,7 +37,7 @@ export type ActivityModule = ActivityApi & {
 const STOP_WORDS = /[别別]刷了|不要刷了|[别別]滑了|不要滑了|不滑了|[别別]看了|不要看了|不刷了|不看了|停下|停一下|停停|[关關]掉吧|[别別]玩了|去睡[觉覺]吧|stop|enough|quit (?:it|scrolling)|go to (?:bed|sleep)/i
 const ACTIVE: Activity['state'][] = ['starting', 'running', 'waiting_user', 'paused']
 /** Windows has no real-screen driver yet (src/computer/index.ts). */
-export const NO_DESKTOP_WIN = tk('Windows 版暂时还不能让她用你真正的屏幕，以后的版本会加上。刷抖音、逛网页用她自己的浏览器窗口就行。')
+export const NO_DESKTOP_WIN = tk('Windows 版暂时还不能让她用你真正的屏幕，以后的版本会加上。看网站、逛网页用她自己的浏览器窗口就行。')
 
 export function createActivity(app: App, opts: ActivityOpts = {}): ActivityModule {
   app.db.exec(`CREATE TABLE IF NOT EXISTS activities(
@@ -77,6 +78,7 @@ export function createActivity(app: App, opts: ActivityOpts = {}): ActivityModul
   // Free time: only when the owner allowed it, she is awake, not chatting, daytime, at most every 3 hours.
   const SELF_EVERY = 3 * 3600_000
   const SELF_GOAL = tk('闲着没事，自己刷会儿') // the goal of a session she started by herself, stored in her language
+  const SELF_SITE_URL = 'https://www.bilibili.com/' // free time: she goes to browse Bilibili
   const selfGoals = LANGS.map(l => tFor(l, SELF_GOAL))
   const now = opts.now ?? Date.now
   const rnd = opts.random ?? Math.random
@@ -84,6 +86,7 @@ export function createActivity(app: App, opts: ActivityOpts = {}): ActivityModul
   async function idleTick(): Promise<boolean> {
     const c = app.config.get()
     if (!c.computer?.enabled || !c.computer.selfStart || !c.provider.vision || !app.screens?.browser) return false
+    if (isQuietHoursNow(c.computer?.quietHours, new Date(now()))) return false
     if (session && ACTIVE.includes(session.activity.state)) return false
     const h = new Date(now()).getHours()
     if (h < 10 || h >= 23 || now() - lastSelf < SELF_EVERY) return false
@@ -99,7 +102,7 @@ export function createActivity(app: App, opts: ActivityOpts = {}): ActivityModul
     if (rnd() > 0.2) return false
     lastSelf = now()
     try {
-      await api.start({ kind: 'douyin', goal: tl(SELF_GOAL) })
+      await api.start({ kind: 'browse', url: SELF_SITE_URL, goal: tl(SELF_GOAL) })
       return true
     } catch (e) {
       app.log('activity', '自己去刷没开始成', String((e as Error)?.message ?? e))
@@ -171,7 +174,12 @@ export function createActivity(app: App, opts: ActivityOpts = {}): ActivityModul
         app, driver, activity: a, site, persona, user, timeScale, lang: lang(),
         // she went by herself and 主动找你 is 从不: she scrolls without writing to the owner
         quiet: () => selfGoals.includes(a.goal) && app.config.get().human?.proactive === 'off',
-        limits: { get maxMs() { return maxMs() }, get maxCalls() { return maxCalls() } },
+        limits: {
+          get maxMs() { return maxMs() },
+          get maxCalls() { return maxCalls() },
+          // 她自己发起的浏览到了免刷时段就自然收手；主人手动叫她去的会话不受免刷时段影响
+          blocked: selfGoals.includes(a.goal) ? () => isQuietHoursNow(app.config.get().computer?.quietHours, new Date(now())) : undefined,
+        },
         save(x, extra) {
           upsert.run(x.id, x.kind, x.title, x.goal, url ?? site.url ?? null, x.state, x.note, x.remarks, x.startedAt, x.endedAt ?? null, x.summary ?? null,
             JSON.stringify(extra?.seen ?? []), extra?.tokens ?? 0, extra?.calls ?? 0)

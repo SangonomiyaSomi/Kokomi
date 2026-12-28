@@ -5,13 +5,13 @@ export interface OpenfishShell {
   setOpenAtLogin?(on: boolean): unknown
   openPrivacySettings?(pane: 'screen' | 'accessibility'): unknown
   showHerBrowser?(): unknown // bring her own browser window to the front (e.g. to scan a login QR code)
+  openHerLogin?(): Promise<{ ok: boolean; message?: string }> // open the owner's login window (shared with her browsing profile)
   revealWorkspace?(): unknown // her work folder in Finder / Explorer
   platform?: string
 }
 declare global { interface Window { openfishShell?: OpenfishShell } }
 
 export const shell = (): OpenfishShell | undefined => window.openfishShell
-export const inShell = () => document.documentElement.dataset.shell === 'desktop'
 
 export function openExternal(url: string) {
   const s = shell()

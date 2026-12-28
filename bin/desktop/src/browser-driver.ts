@@ -6,6 +6,8 @@
 // works with the screen locked and nothing appears on the owner's screen. When someone has to see or use the page
 // (login, captcha, the owner asked to watch), her window shows a live mirror of the same page (CDP screencast) and
 // forwards what the owner clicks or types to it: the page itself is never reloaded or recreated.
+// Owner login window (settings -> 电脑操作): a separate visible window on the same persistent partition, so the
+// owner can log in to sites ahead of time; it is independent from her page and the model never sees or types in it.
 import { getLang, t } from '../../src/i18n/index.ts'
 import { BaseWindow, clipboard, ipcMain, screen, session, WebContentsView, type WebContents, type Rectangle } from 'electron'
 import { join } from 'node:path'
@@ -20,11 +22,13 @@ const SHOT_W = 1280
 const OSR_FPS = 30 // hidden mode: frames for her screenshots and the page's animations (video decoding is not tied to it)
 const SCREENCAST_QUALITY = 80 // hidden mode live view: JPEG quality of the frames sent to her window
 const IDLE_CLOSE_MS = 10 * 60_000 // hidden mode: a page nobody uses any more is closed (it has no window to close)
+const LOGIN_BAR_H = 94 // login.html: address row 48 + hint row 46
+const LOGIN_HOME = 'https://www.bilibili.com/'
 const VIEWER_SHORTCUTS = new Set(['a', 'c', 'x', 'z', 'y']) // Cmd/Ctrl shortcuts forwarded to the page
 const VIEWER_KEYS = new Set(['Enter', 'Tab', 'Backspace', 'Delete', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', 'Insert'])
 export type BarCommand = 'pause' | 'continue' | 'stop' | 'resume' | 'sound'
 export interface BrowserDriverOptions {
-  assets: string // folder with bar.html, viewer.html, bar-preload.cjs and viewer-preload.cjs
+  assets: string // folder with bar.html, viewer.html, login.html, bar-preload.cjs, viewer-preload.cjs and login-preload.cjs
   name?: () => string // her name for the bar
   icon?: string
   defaultSound?: () => boolean // initial audio state (from computer.browserSound)
@@ -45,6 +49,8 @@ export interface BrowserDriver extends ScreenDriver {
   /** computer.browserHidden: she browses in an offscreen page that is never on screen; her window shows a live view
    * of that same page when it is revealed. */
   setHidden(on: boolean): void
+  /** Opens the owner's visible login window on her own persistent browser profile (same partition as her browsing). */
+  openForLogin(): Promise<{ ok: boolean; message?: string }>
   readonly paused: boolean
   setPaused(p: boolean): void
 }
@@ -67,6 +73,8 @@ export function createBrowserDriver(o: BrowserDriverOptions): BrowserDriver {
   let offscreen = false // the page renders into memory instead of into a window
   let barIpc = false
   let viewerIpc = false
+  let loginWin: HerWindow | null = null // owner's visible login window (same persistent partition as her browsing)
+  let loginIpc = false
   let idleTimer: ReturnType<typeof setTimeout> | null = null
   let shot = { w: SHOT_W, cssW: PAGE_W } // scale of the latest screenshot
   let paused = false
@@ -244,6 +252,114 @@ export function createBrowserDriver(o: BrowserDriverOptions): BrowserDriver {
     if (!page || page.webContents.isDestroyed()) return
     page.webContents.setAudioMuted(!soundPref || (offscreen && !mirror))
     barState()
+  }
+
+  // ---- owner's login window (same persistent profile as her browsing) ----
+  /** State for the little toolbar above the owner's login window. */
+  function loginState(error?: 'invalid-url') {
+    const h = loginWin
+    if (!h || h.bar.webContents.isDestroyed()) return
+    const wc = h.content.webContents.isDestroyed() ? null : h.content.webContents
+    const url = wc?.getURL() || ''
+    h.bar.webContents.send('loginbar:state', {
+      lang: getLang(),
+      name: o.name?.() || t('心海'),
+      url: url === 'about:blank' ? '' : url,
+      canGoBack: !!wc && wc.navigationHistory.canGoBack(),
+      canGoForward: !!wc && wc.navigationHistory.canGoForward(),
+      ...(error ? { error } : {}),
+    })
+  }
+
+  function closeLoginWindow() {
+    const h = loginWin
+    loginWin = null
+    if (!h) return
+    if (!h.win.isDestroyed()) h.win.destroy()
+    closePages(h.content, h.bar)
+  }
+
+  /** Narrow toolbar commands from the login window: navigate only http(s), never arbitrary IPC. */
+  function onLoginBar(e: Electron.IpcMainEvent, raw: unknown) {
+    const h = loginWin
+    if (!h || h.bar.webContents.isDestroyed() || e.sender !== h.bar.webContents) return
+    if (!raw || typeof raw !== 'object') return
+    const wc = h.content.webContents
+    if (wc.isDestroyed()) return
+    const cmd = raw as { type?: unknown; url?: unknown }
+    if (cmd.type === 'go' && typeof cmd.url === 'string') {
+      const rawUrl = cmd.url.trim().slice(0, 2048)
+      if (!rawUrl) return
+      let u: URL
+      try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(rawUrl) ? rawUrl : 'https://' + rawUrl) } catch { loginState('invalid-url'); return }
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') { loginState('invalid-url'); return }
+      void wc.loadURL(u.toString()).catch(() => {})
+      return
+    }
+    if (cmd.type === 'back') {
+      if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack()
+    } else if (cmd.type === 'forward') {
+      if (wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward()
+    } else if (cmd.type === 'reload') {
+      wc.reload()
+    } else if (cmd.type === 'close') {
+      closeLoginWindow()
+      return
+    }
+    loginState()
+  }
+
+  /** A normal visible browser window of hers (the same partition as her browsing), for the owner to log in ahead of time. */
+  function ensureLoginWindow(): HerWindow {
+    if (loginWin && !loginWin.win.isDestroyed()) return loginWin
+    setupSession()
+    if (!loginIpc) { ipcMain.on('loginbar:cmd', onLoginBar); loginIpc = true }
+    const content = new WebContentsView({
+      webPreferences: { partition: PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: true, spellcheck: false },
+    })
+    const wc = content.webContents
+    wc.setWindowOpenHandler(({ url }) => {
+      if (/^https?:/i.test(url)) void wc.loadURL(url).catch(() => {})
+      return { action: 'deny' }
+    })
+    wc.on('will-navigate', (e) => { if (!/^(https?|about):/i.test(e.url)) e.preventDefault() })
+    wc.on('will-redirect', (e) => { if (!/^https?:/i.test(e.url)) e.preventDefault() })
+    wc.on('did-start-loading', () => loginState())
+    wc.on('did-stop-loading', () => loginState())
+    wc.on('did-navigate', () => loginState())
+    wc.on('did-navigate-in-page', () => loginState())
+    wc.on('did-finish-load', () => loginState())
+    wc.on('page-title-updated', () => loginState())
+    wc.on('render-process-gone', (_e, d) => log(`登录窗口的页面崩了：${d.reason}`))
+    const bar = staticView('login.html', 'login-preload.cjs', { backgroundThrottling: false }, () => loginState())
+    const wa = screen.getPrimaryDisplay().workArea
+    const width = Math.min(1180, Math.max(720, wa.width - 80))
+    const height = Math.min(860, Math.max(520, wa.height - 80))
+    const win = new BaseWindow({
+      width, height, useContentSize: true, minWidth: Math.min(640, width), minHeight: Math.min(460, height),
+      title: t('{name}的浏览器', { name: o.name?.() || t('心海') }), show: false, backgroundColor: '#fffdf7', icon: o.icon, acceptFirstMouse: true,
+    })
+    win.contentView.addChildView(content)
+    win.contentView.addChildView(bar)
+    const layout = () => {
+      const { width: w, height: hgt } = win.getContentBounds()
+      bar.setBounds({ x: 0, y: 0, width: w, height: LOGIN_BAR_H })
+      content.setBounds({ x: 0, y: LOGIN_BAR_H, width: w, height: Math.max(100, hgt - LOGIN_BAR_H) })
+    }
+    layout()
+    win.on('resize', layout)
+    const h: HerWindow = { win, bar, content }
+    win.on('closed', () => {
+      if (loginWin !== h) return
+      loginWin = null
+      closePages(content, bar)
+    })
+    loginWin = h
+    win.show()
+    win.focus()
+    void wc.loadURL(LOGIN_HOME).catch(() => {})
+    loginState()
+    return h
   }
 
   /** Hidden mode: the live view. One page, two windows around it: the never-shown host and this mirror. */
@@ -588,6 +704,20 @@ export function createBrowserDriver(o: BrowserDriverOptions): BrowserDriver {
       touch()
       barState()
     },
+    async openForLogin() {
+      if (active()) return { ok: false, message: t('她正在用浏览器，先等她停下，再打开登录窗口。') }
+      try {
+        const h = ensureLoginWindow()
+        if (h.win.isMinimized()) h.win.restore()
+        h.win.show()
+        h.win.focus()
+        loginState()
+        return { ok: true }
+      } catch (e) {
+        log('打不开登录窗口', e)
+        return { ok: false, message: t('打不开登录窗口') }
+      }
+    },
     async available() {
       return { ok: true }
     },
@@ -697,6 +827,7 @@ export function createBrowserDriver(o: BrowserDriverOptions): BrowserDriver {
     },
     async close() {
       release(new Error(t('她的浏览器关了')))
+      closeLoginWindow()
       if (idleTimer) clearTimeout(idleTimer)
       idleTimer = null
       const m = mirror

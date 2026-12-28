@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { resolveLanAssetUrl } from '../mobile/lan-url.ts'
 
 /**
  * Kokomi voice player (browser side, local only).
@@ -222,7 +223,11 @@ export function isVoiceHidden(id: string): boolean {
 }
 
 function voiceUrl(item: VoiceItem): string {
-  return '/api/voice/' + encodeURIComponent(item.id) + '?pet=' + encodeURIComponent(item.petId)
+  const path = '/api/voice/' + encodeURIComponent(item.id) + '?pet=' + encodeURIComponent(item.petId)
+  // 手机连接 Windows 版时：语音由 Windows 的 TTS 模型合成，音频从电脑 /api/voice/<id> 传送到手机播放。
+  // resolveLanAssetUrl 会在 LAN 模式下把这里解析成 http://<电脑>:5211/api/voice/<id>?pet=...&token=...；
+  // 桌面/浏览器保持相对同源 URL。手机上不存在本地 TTS，也不使用浏览器语音合成。
+  return resolveLanAssetUrl(path)
 }
 
 /**

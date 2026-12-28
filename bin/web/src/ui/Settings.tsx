@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { api, type ComputerStatus, type Knowledge } from '../api.ts'
 import type { Config, ContextStats, Lang, OnboardingQuestion, SkillInfo } from '../api.ts'
+import type { QuietHours, QuietHoursMode } from '../../../src/types.ts'
 import { errText, patchPet, saveSettings as save, set, setPet, toast, useStore } from '../store.ts'
 import { Icon, type IconName } from '../icons.tsx'
 import { shell } from '../shell.ts'
@@ -14,43 +15,13 @@ import { LanPairSection } from './LanPairSection.tsx'
 import { BackupSection } from './BackupSection.tsx'
 import { UpdateSettingsCard } from './UpdateBanner.tsx'
 import { MobileConnectionSection } from '../mobile/ConnectScreen.tsx'
-import { isMobileApp, isMobileNotifySupported, requestMobileNotifyPermission, useMobileMode } from '../mobile/bridge.ts'
+import { isMobileApp, isMobileNotifySupported, requestMobileNotifyPermission } from '../mobile/bridge.ts'
 import { SleepSection, WeatherSection } from './SettingsR4.tsx'
 import { ChannelsSection } from './Channels.tsx'
 import { KokomiVoiceSection } from './KokomiVoiceSection.tsx'
 import './settings.css'
 
 export type SettingsCat = 'general' | 'pet' | 'ai' | 'computer' | 'connect'
-
-export const SECTION_TO_CAT: Record<string, SettingsCat> = {
-  's-look': 'general',
-  's-weather': 'general',
-  's-update': 'general',
-  's-app': 'general',
-  's-pet': 'pet',
-  's-human': 'pet',
-  's-sleep': 'pet',
-  's-voice': 'pet',
-  's-model': 'ai',
-  's-ctx': 'ai',
-  's-tools': 'ai',
-  's-skills': 'ai',
-  's-mcp': 'ai',
-  's-computer': 'computer',
-  's-phone': 'connect',
-  's-backup': 'connect',
-  's-chatapps': 'connect',
-}
-
-let pendingSection: string | null = null
-
-/** Switch Settings to the category owning `sectionId` and scroll smoothly to it (quick-jump callers). */
-export function jumpToSettingsSection(sectionId: string): void {
-  pendingSection = sectionId
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('openfish:settings-jump', { detail: sectionId }))
-  }
-}
 
 function Section({ id, title, desc, children }: { id: string; title: string; desc?: string; children: ReactNode }) {
   return (
@@ -72,40 +43,20 @@ function Toggle({ label, desc, checked, onChange, disabled }: { label: string; d
   )
 }
 
-function findScrollPane(from: HTMLElement | null): HTMLElement | null {
-  let pane = from?.parentElement ?? null
-  while (pane && !/(auto|scroll)/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement
-  return pane
-}
-
-// Scroll only the settings panel. scrollIntoView() would also scroll every ancestor it can, the app shell included.
-function goTo(id: string, paneOverride?: HTMLElement | null) {
-  const el = document.getElementById(id)
-  const pane = paneOverride ?? findScrollPane(el)
-  if (!el || !pane) return
-  const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0
-  const top = el.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop - margin
-  pane.scrollTo({ top: Math.max(0, top), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-  el.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
-}
-
 interface CatItem {
   id: SettingsCat
   label: string
   icon: IconName
 }
 
-function buildCategories(hideComputer: boolean): CatItem[] {
-  const items: CatItem[] = [
+function buildCategories(): CatItem[] {
+  return [
     { id: 'general', label: t('外观与通用'), icon: 'sun' },
     { id: 'pet', label: t('心海'), icon: 'smile' },
     { id: 'ai', label: t('模型与能力'), icon: 'spark' },
+    { id: 'computer', label: t('电脑与浏览器'), icon: 'monitor' },
+    { id: 'connect', label: t('多端与接入'), icon: 'link' },
   ]
-  if (!hideComputer) {
-    items.push({ id: 'computer', label: t('电脑与浏览器'), icon: 'monitor' })
-  }
-  items.push({ id: 'connect', label: t('多端与接入'), icon: 'link' })
-  return items
 }
 
 export function Settings() {
@@ -113,8 +64,6 @@ export function Settings() {
   const petId = useStore(s => s.petId)
   const desktopApp = !!shell()?.setOpenAtLogin
   const mobileApp = isMobileApp()
-  const mobileMode = useMobileMode()
-  const hideComputer = mobileApp && mobileMode === 'standalone'
   const [phone, setPhone] = useState(() => typeof window !== 'undefined' && !matchMedia('(min-width: 900px)').matches)
   useEffect(() => {
     const mq = matchMedia('(min-width: 900px)')
@@ -123,17 +72,11 @@ export function Settings() {
     return () => mq.removeEventListener('change', onChange)
   }, [])
 
-  const [cat, setCat] = useState<SettingsCat>(() => {
-    if (pendingSection && SECTION_TO_CAT[pendingSection]) {
-      const target = SECTION_TO_CAT[pendingSection]
-      return hideComputer && target === 'computer' ? 'general' : target
-    }
-    return 'general'
-  })
+  const [cat, setCat] = useState<SettingsCat>('general')
   const panelRef = useRef<HTMLElement>(null)
   const navRef = useRef<HTMLDivElement>(null)
 
-  const cats = buildCategories(hideComputer)
+  const cats = buildCategories()
   const activeCat: SettingsCat = cats.some(c => c.id === cat) ? cat : 'general'
 
   const scrollTop = (smooth = true) => {
@@ -169,27 +112,6 @@ export function Settings() {
       revealTabPill(next)
     })
   }
-
-  useEffect(() => {
-    const applyJump = (sectionId: string | null) => {
-      if (!sectionId) return
-      const target = SECTION_TO_CAT[sectionId]
-      if (!target || (hideComputer && target === 'computer')) return
-      pendingSection = null
-      setCat(target)
-      requestAnimationFrame(() => {
-        revealTabPill(target)
-        setTimeout(() => goTo(sectionId, panelRef.current), 40)
-      })
-    }
-    if (config && pendingSection) applyJump(pendingSection)
-    const onJump = (e: Event) => {
-      const id = (e as CustomEvent<string>).detail
-      if (typeof id === 'string') applyJump(id)
-    }
-    window.addEventListener('openfish:settings-jump', onJump)
-    return () => window.removeEventListener('openfish:settings-jump', onJump)
-  }, [hideComputer, !!config])
 
   const onTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
     let nextIdx = -1
@@ -608,6 +530,14 @@ const PACE: ['fast' | 'normal' | 'slow', string, string][] = [
   ['normal', tk('适中'), tk('推荐：每条多看一会儿，评论隔开一点发，刷着不累也更省额度。')],
   ['slow', tk('悠闲'), tk('慢慢看：每条停留更久，偶尔挑最想说的发一句，绝不刷屏。')],
 ]
+const QUIET_MODES: [QuietHoursMode, string][] = [
+  ['daily', tk('每天')],
+  ['weekdays', tk('周一到周五')],
+  ['workdays', tk('法定工作日（智能跳过节假日）')],
+  ['holidays', tk('法定节假日（智能跳过工作日）')],
+]
+const QUIET_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
+const DEFAULT_QUIET: QuietHours = { enabled: false, start: '12:00', end: '14:00', mode: 'daily' }
 
 function ComputerSection({ config, name }: { config: Config; name: string }) {
   const c = config.computer ?? { enabled: true, desktop: false, maxMinutes: 30 }
@@ -616,6 +546,12 @@ function ComputerSection({ config, name }: { config: Config; name: string }) {
   const allowAll = !!c.allowAll
   const browserSound = !!c.browserSound
   const browserHidden = !!c.browserHidden
+  const quiet = c.quietHours ?? DEFAULT_QUIET
+  const saveQuiet = (patch: Partial<QuietHours>) => {
+    const next: QuietHours = { ...quiet, ...patch }
+    if (next.start === next.end) { toast(t('开始时间和结束时间不能相同'), 'error'); return }
+    void save({ computer: { quietHours: next } }, true)
+  }
   const [st, setSt] = useState<ComputerStatus | null>(null)
   const [ask, setAsk] = useState(false)
   const load = () => { api.computer().then(setSt).catch(() => setSt(null)) }
@@ -627,13 +563,28 @@ function ComputerSection({ config, name }: { config: Config; name: string }) {
   )
   const minuteChoices = [...new Set([...MINUTES, c.maxMinutes])].sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b))
   return (
-    <Section id="s-computer" title={t('电脑操作')} desc={t('{name}可以自己刷抖音、逛 B 站，边看边在聊天里跟你说感受。点赞、评论、关注这些别人看得到的事，每次都会先问你；她不会输密码，也不会付钱。', { name })}>
+    <Section id="s-computer" title={t('电脑操作')} desc={t('{name}可以自己逛 B 站和看网站，边看边在聊天里跟你说感受。点赞、评论、关注这些别人看得到的事，每次都会先问你；她不会输密码，也不会付钱。', { name })}>
       <Toggle label={t('她自己的浏览器窗口')} checked={c.enabled} onChange={v => void save({ computer: { enabled: v } }, true)}
         desc={t('一个单独的窗口，和你自己的浏览器分开，登录也是分开的。要登录的网站，她会叫你来扫码。')} />
       {c.enabled && <Perm s={st?.browser} />}
+      {c.enabled && (
+        <div style={{ marginBottom: 10 }}>
+          <button type="button" className="btn small" disabled={!sh?.openHerLogin} onClick={() => {
+            if (!sh?.openHerLogin) return
+            void Promise.resolve(sh.openHerLogin()).then(r => {
+              if (r && r.ok === false) toast(r.message || t('打不开她的浏览器窗口'), 'error')
+            }).catch(e => toast(errText(e), 'error'))
+          }}>{t('提前登录网站')}</button>
+          <small className="hint" style={{ display: 'block', marginTop: 6 }}>
+            {sh?.openHerLogin
+              ? t('在{name}自己的浏览器里提前登录网站：登录一次后，她逛网站时会直接沿用登录状态；和你自己的浏览器分开。', { name })
+              : t('提前登录需要在电脑版 Kokomi 的桌面上使用。')}
+          </small>
+        </div>
+      )}
       <Toggle label={t('在后台刷，不弹出她的浏览器窗口')} checked={browserHidden} disabled={!c.enabled}
         onChange={v => void save({ computer: { browserHidden: v } }, true)}
-        desc={t('打开后，她刷抖音、逛网页时不弹出窗口；需要你登录或过验证码时才弹出来。点「显示她的窗口」能看到她现在这个页面，也能直接在上面操作，不会打断她。')} />
+        desc={t('打开后，她逛网站时不弹出窗口；需要你登录或过验证码时才弹出来。点「显示她的窗口」能看到她现在这个页面，也能直接在上面操作，不会打断她。')} />
       {/* Windows has no real-screen driver yet: the switch stays off and says why */}
       <Toggle label={t('让她用你真正的屏幕')} checked={c.desktop && !st?.desktop.unsupported} disabled={!!st?.desktop.unsupported}
         onChange={v => v ? setAsk(true) : void save({ computer: { desktop: false } }, true)}
@@ -677,7 +628,43 @@ function ComputerSection({ config, name }: { config: Config; name: string }) {
         desc={t('打开后，她在内置浏览器里点赞、发评论等互动不再弹窗询问。付款、输密码、改账号安全设置仍会强制拦截。')} />
       <Toggle label={t('闲着的时候可以自己去刷')} checked={selfStart} disabled={!c.enabled}
         onChange={v => void save({ computer: { selfStart: v } }, true)}
-        desc={t('默认关着。打开以后，她没事干的时候偶尔会自己去刷一会儿抖音，看到有意思的会来找你说。')} />
+        desc={t('默认关着。打开以后，她没事干的时候偶尔会自己去逛一会儿 B 站，看到有意思的会来找你说。')} />
+      {selfStart && c.enabled && (
+        <>
+          <Toggle label={t('在以下时间段内不刷')} checked={quiet.enabled}
+            onChange={v => saveQuiet({ enabled: v })}
+            desc={t('打开后，在下面选定的时间段内，她不会自己闲着去刷；你手动让她去刷不受影响。')} />
+          {quiet.enabled && (
+            <div style={{ marginTop: 8 }}>
+              <div className="row-actions" style={{ flexWrap: 'wrap', gap: 14, alignItems: 'flex-end' }}>
+                <label className="field-label" style={{ display: 'flex', flexDirection: 'column', gap: 6 }} htmlFor="quiet-start">
+                  {t('开始时间')}
+                  <input id="quiet-start" type="time" value={quiet.start}
+                    onChange={e => { const v = e.target.value; if (QUIET_TIME_RE.test(v)) saveQuiet({ start: v }) }}
+                    style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--line, #666)', background: 'var(--bg, transparent)', color: 'var(--text, inherit)' }} />
+                </label>
+                <label className="field-label" style={{ display: 'flex', flexDirection: 'column', gap: 6 }} htmlFor="quiet-end">
+                  {t('结束时间')}
+                  <input id="quiet-end" type="time" value={quiet.end}
+                    onChange={e => { const v = e.target.value; if (QUIET_TIME_RE.test(v)) saveQuiet({ end: v }) }}
+                    style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--line, #666)', background: 'var(--bg, transparent)', color: 'var(--text, inherit)' }} />
+                </label>
+                <label className="field-label" style={{ display: 'flex', flexDirection: 'column', gap: 6 }} htmlFor="quiet-mode">
+                  {t('适用日期')}
+                  <select id="quiet-mode" value={quiet.mode}
+                    onChange={e => { const v = e.target.value; if (QUIET_MODES.some(([k]) => k === v)) saveQuiet({ mode: v as QuietHoursMode }) }}
+                    style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--line, #666)', background: 'var(--bg, transparent)', color: 'var(--text, inherit)' }}>
+                    {QUIET_MODES.map(([v, label]) => <option key={v} value={v}>{t(label)}</option>)}
+                  </select>
+                </label>
+              </div>
+              <small className="hint" style={{ display: 'block', marginTop: 6 }}>
+                {t('开始时间和结束时间可以跨过午夜；按电脑本地时间判断。法定工作日与法定节假日按放假和调休安排智能判断。')}
+              </small>
+            </div>
+          )}
+        </>
+      )}
       {ask && (
         <Dialog title={t('让她用你真正的屏幕？')} onClose={() => setAsk(false)} actions={<>
           <button type="button" className="btn danger" onClick={() => { setAsk(false); void save({ computer: { desktop: true } }, true) }}>{t('我知道了，打开')}</button>
@@ -688,7 +675,7 @@ function ComputerSection({ config, name }: { config: Config; name: string }) {
             <p>{t('她能动你的鼠标和键盘，可能会点错。')}</p>
           </div>
           <p>{t('每次开始前她都会先问你。用的时候你按 Esc、动一下鼠标，或者点「停下」，她马上就停。')}</p>
-          <p>{t('只是想让她刷抖音、逛网页的话，用她自己的浏览器窗口就够了，不用打开这个。')}</p>
+          <p>{t('只是想让她看网站的话，用她自己的浏览器窗口就够了，不用打开这个。')}</p>
         </Dialog>
       )}
     </Section>

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'">
+<title>Kokomi · Login</title>
+<style>
+  /* 统一字体：壳页面由 shell://shell/assets/fonts/gi-zh-cn.ttf 加载（shell-pages.ts 白名单 + 本页 CSP font-src 'self'）。 */
+  @font-face { font-family: "Kokomi UI"; src: url("assets/fonts/gi-zh-cn.ttf") format("truetype"); font-style: normal; font-weight: 100 900; font-display: swap; }
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 13px/1.3 "Kokomi UI", sans-serif; user-select: none; }
+  body { display: flex; flex-direction: column; background: #fffdf7; color: #3d2a00; }
+  #top { flex: none; display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 10px; background: #fff7e6; border-bottom: 1px solid #f0d9a8; }
+  #brand { flex: none; font-weight: 700; font-size: 14px; white-space: nowrap; margin-right: 4px; }
+  .nav { flex: none; width: 30px; height: 32px; padding: 0; border: 1px solid rgba(0,0,0,.14); border-radius: 7px; background: #fff; color: inherit; font: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+  .nav:disabled { opacity: .38; cursor: default; }
+  .nav:not(:disabled):hover { background: #f9fafb; }
+  #url { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid #d7bd84; border-radius: 8px; background: #fff; color: inherit; font: inherit; outline: none; user-select: text; }
+  #url:focus { border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,.18); }
+  #go, #close { flex: none; height: 32px; padding: 0 12px; border-radius: 8px; font: inherit; cursor: pointer; white-space: nowrap; }
+  #go { border: 0; background: #2563eb; color: #fff; font-weight: 600; }
+  #go:hover { background: #1d4ed8; }
+  #close { border: 1px solid rgba(0,0,0,.14); background: transparent; color: inherit; font-weight: 600; }
+  #close:hover { background: #f5ebd3; }
+  #hint { flex: none; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 12px; background: #fffdf7; border-bottom: 1px solid #f0d9a8; font-size: 12px; color: #6b5a2e; }
+  #hintText { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chips { flex: none; display: flex; align-items: center; gap: 6px; }
+  .chip { height: 26px; padding: 0 9px; border: 1px solid #e2c98f; border-radius: 999px; background: #fff; color: inherit; font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+  .chip:hover { background: #f5ebd3; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #1b1a17; color: #f1e6cf; }
+    #top { background: #26221a; border-color: #3a3222; }
+    #hint { background: #201d17; border-color: #3a3222; color: #cbbf9f; }
+    .nav, .chip { background: #2d2a24; border-color: #484033; }
+    .nav:not(:disabled):hover, .chip:hover { background: #3a352c; }
+    #url { background: #2d2a24; border-color: #484033; color: #f1e6cf; }
+    #close { background: transparent; border-color: #484033; }
+    #close:hover { background: #3a352c; }
+    #go { background: #4f8ff7; color: #0b1220; }
+    #go:hover { background: #6aa2ff; }
+  }
+</style>
+</head>
+<body>
+  <div id="top">
+    <span id="brand"></span>
+    <button id="back" class="nav" type="button">←</button>
+    <button id="forward" class="nav" type="button">→</button>
+    <button id="reload" class="nav" type="button">↻</button>
+    <input id="url" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+    <button id="go" type="button"></button>
+    <button id="close" type="button"></button>
+  </div>
+  <div id="hint">
+    <span id="hintText"></span>
+    <div class="chips" id="chips">
+      <button class="chip" type="button" data-url="https://www.bilibili.com/">B站</button>
+      <button class="chip" type="button" data-url="https://www.instagram.com/">Instagram</button>
+      <button class="chip" type="button" data-url="https://x.com/">X</button>
+      <button class="chip" type="button" data-url="https://www.youtube.com/">YouTube</button>
+    </div>
+  </div>
+<script>
+  const $ = (id) => document.getElementById(id)
+  const L10N = {
+    'zh-CN': { brand: '{name} · 提前登录', back: '后退', forward: '前进', reload: '刷新', go: '打开', close: '关闭', placeholder: '输入要登录的网站，比如 https://www.x.com/', hint: '在这里登录网站，登录好后关闭窗口，再让她去逛；她会沿用这份登录状态。', invalid: '请输入 http 或 https 开头的网址。' },
+    'zh-TW': { brand: '{name} · 提前登入', back: '上一頁', forward: '下一頁', reload: '重新整理', go: '開啟', close: '關閉', placeholder: '輸入要登入的網站，例如 https://www.x.com/', hint: '在這裡登入網站，登入好後關閉視窗，再讓她去逛；她會沿用這份登入狀態。', invalid: '請輸入 http 或 https 開頭的網址。' },
+    en: { brand: '{name} · Sign in ahead', back: 'Back', forward: 'Forward', reload: 'Reload', go: 'Open', close: 'Close', placeholder: 'Enter a site to log in to, e.g. https://www.x.com/', hint: 'Log in here, then close this window and send her to browse. She will use this signed-in session.', invalid: 'Enter an address starting with http or https.' },
+    ja: { brand: '{name} · 事前ログイン', back: '戻る', forward: '進む', reload: '更新', go: '開く', close: '閉じる', placeholder: 'ログインするサイトを入力（例：https://www.x.com/）', hint: 'ここでログインしてからこのウィンドウを閉じると、彼女はそのログイン状態でサイトを見ます。', invalid: 'http または https で始まるURLを入力してください。' },
+  }
+  let st = {}, lang = 'zh-CN', editing = false, err = ''
+  const L = () => L10N[lang] || L10N['zh-CN']
+  function applyLang() {
+    const l = L()
+    $('brand').textContent = l.brand.replace('{name}', st.name || 'Kokomi')
+    $('back').title = l.back
+    $('back').setAttribute('aria-label', l.back)
+    $('forward').title = l.forward
+    $('forward').setAttribute('aria-label', l.forward)
+    $('reload').title = l.reload
+    $('reload').setAttribute('aria-label', l.reload)
+    $('go').textContent = l.go
+    $('close').textContent = l.close
+    $('url').placeholder = l.placeholder
+    $('url').setAttribute('aria-label', l.placeholder)
+    const text = err === 'invalid-url' ? l.invalid : l.hint
+    $('hintText').textContent = text
+    $('hintText').title = text
+  }
+  function sync() {
+    $('back').disabled = !st.canGoBack
+    $('forward').disabled = !st.canGoForward
+    applyLang()
+    if (!editing && document.activeElement !== $('url')) {
+      $('url').value = st.url && st.url !== 'about:blank' ? st.url : ''
+    }
+  }
+  function go(u) {
+    const v = String(u || '').trim()
+    if (!v) return
+    fishLogin.cmd({ type: 'go', url: v })
+  }
+  $('url').addEventListener('input', () => { editing = true; err = ''; applyLang() })
+  $('url').addEventListener('focus', () => { editing = true })
+  $('url').addEventListener('blur', () => { editing = false })
+  $('url').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); editing = false; go($('url').value) } })
+  $('go').onclick = () => { editing = false; go($('url').value) }
+  $('back').onclick = () => fishLogin.cmd({ type: 'back' })
+  $('forward').onclick = () => fishLogin.cmd({ type: 'forward' })
+  $('reload').onclick = () => fishLogin.cmd({ type: 'reload' })
+  $('close').onclick = () => fishLogin.cmd({ type: 'close' })
+  for (const b of document.querySelectorAll('#chips .chip')) b.addEventListener('click', () => go(b.getAttribute('data-url')))
+  fishLogin.onState((s) => {
+    st = s && typeof s === 'object' ? s : {}
+    if (st.lang && L10N[st.lang]) lang = st.lang
+    err = st.error || ''
+    if (!editing) $('url').value = st.url && st.url !== 'about:blank' ? st.url : ''
+    sync()
+  })
+  const navLang = String(navigator.language || 'zh-CN')
+  lang = /^zh-(TW|Hant|HK|MO)/i.test(navLang) ? 'zh-TW' : /^zh/i.test(navLang) ? 'zh-CN' : /^ja/i.test(navLang) ? 'ja' : 'en'
+  applyLang()
+</script>
+</body>
+</html>

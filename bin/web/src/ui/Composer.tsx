@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, resolveAssetUrl } from '../api.ts'
 import { addCustomSticker, convKey, deleteCustomSticker, errText, readVisible, renameCustomSticker, sendMessage, setPet, stopPet, toast, useStore } from '../store.ts'
 import { Icon } from '../icons.tsx'
+import { GoMenu } from './Activity.tsx'
 import { onBack } from '../back.ts'
 import { coarsePointer, formatDuration, isVideoFile, petName, prepareImage, prepareVideo, STICKERS, stickerSrc } from '../util.ts'
 import { t } from '../i18n.ts'
@@ -21,8 +22,6 @@ function useNarrow() {
 const MAX_IMAGES = 6
 // What was typed survives a look at another tab or another conversation (the composer unmounts there).
 const drafts = new Map<string, { text: string; pics: Pending[] }>()
-export const hasDraft = (key: string) => !!drafts.get(key)?.text.trim() || !!drafts.get(key)?.pics.length
-export const draftText = (key: string) => drafts.get(key)?.text.trim() ?? ''
 
 /** 单角色：输入框只给心海发消息，没有群聊的 @ 提及。 */
 export type Target = { kind: 'pet'; id: string }
@@ -40,6 +39,7 @@ export function Composer({ target, busy, dropped, onDroppedTaken, name }: {
   const [preparing, setPreparing] = useState(0)
   const [stickers, setStickers] = useState(false)
   const [tray, setTray] = useState(false)
+  const [goOpen, setGoOpen] = useState(false)
   const narrow = useNarrow()
   const hasStickers = true
   const ta = useRef<HTMLTextAreaElement>(null)
@@ -81,8 +81,8 @@ export function Composer({ target, busy, dropped, onDroppedTaken, name }: {
     }
   }
 
-  const closeAll = () => { setStickers(false); setTray(false) }
-  const panel = stickers || tray
+  const closeAll = () => { setStickers(false); setTray(false); setGoOpen(false) }
+  const panel = stickers || tray || goOpen
   useEffect(() => { if (panel) return onBack(closeAll) }, [panel])
 
   useEffect(() => { // Esc closes whichever panel is open
@@ -171,6 +171,7 @@ export function Composer({ target, busy, dropped, onDroppedTaken, name }: {
   const toggleTray = () => {
     const next = !tray
     setStickers(false)
+    setGoOpen(false)
     if (next && document.activeElement === ta.current) {
       ta.current?.blur()
       requestAnimationFrame(() => setTray(true))
@@ -178,9 +179,17 @@ export function Composer({ target, busy, dropped, onDroppedTaken, name }: {
       setTray(next)
     }
   }
+  const toggleGo = () => {
+    const next = !goOpen
+    setStickers(false)
+    setTray(false)
+    setGoOpen(next)
+    if (next && document.activeElement === ta.current) ta.current?.blur()
+  }
 
   return (
     <div className="composer-wrap" onMouseDown={readVisible}>
+      {goOpen && <GoMenu onClose={() => setGoOpen(false)} />}
       {stickers && (
         <StickerPopover hasStickers={hasStickers} onSend={sendSticker} />
       )}
@@ -207,18 +216,21 @@ export function Composer({ target, busy, dropped, onDroppedTaken, name }: {
         </ul>
       )}
       <form className="composer" onSubmit={e => { e.preventDefault(); send() }}>
-        {narrow ? (
-          <div className="composer-tools">
+        <div className="composer-tools">
+          {narrow ? (
             <button type="button" className={'icon-btn plus' + (tray ? ' on' : '')} aria-label={t('发图片或表情')} aria-expanded={tray}
               onMouseDown={e => e.preventDefault()}
               onClick={toggleTray}><Icon name="plus" size={22} /></button>
-          </div>
-        ) : (
-          <div className="composer-tools">
-            <button type="button" className="icon-btn" aria-label={t('发图片或视频')} title={t('发图片或视频')} onClick={() => fileIn.current?.click()}><Icon name="image" size={22} /></button>
-            <button type="button" className={'icon-btn' + (stickers ? ' on' : '')} aria-label={t('发表情')} aria-expanded={stickers} title={t('发表情')} onClick={() => setStickers(!stickers)}><Icon name="smile" size={22} /></button>
-          </div>
-        )}
+          ) : (
+            <>
+              <button type="button" className="icon-btn" aria-label={t('发图片或视频')} title={t('发图片或视频')} onClick={() => fileIn.current?.click()}><Icon name="image" size={22} /></button>
+              <button type="button" className={'icon-btn' + (stickers ? ' on' : '')} aria-label={t('发表情')} aria-expanded={stickers} title={t('发表情')} onClick={() => { setGoOpen(false); setStickers(!stickers) }}><Icon name="smile" size={22} /></button>
+            </>
+          )}
+          <button type="button" className={'icon-btn go-btn' + (goOpen ? ' on' : '')} aria-haspopup="dialog" aria-expanded={goOpen} aria-label={t('让她去…')} title={t('让她去…')}
+            onMouseDown={e => e.preventDefault()}
+            onClick={toggleGo}><Icon name="compass" size={20} /><span>{t('让她去…')}</span></button>
+        </div>
         <label className="sr-only" htmlFor={'composer-' + key}>{t('给{name}发消息', { name })}</label>
         <textarea id={'composer-' + key} ref={ta} rows={1} value={text}
           placeholder={narrow ? t('说点什么…') : t('跟{name}说点什么…', { name })}
@@ -253,7 +265,7 @@ export function Composer({ target, busy, dropped, onDroppedTaken, name }: {
             <div className="tray three">
               <button type="button" className="tray-btn" tabIndex={tray ? 0 : -1} onClick={() => { setTray(false); fileIn.current?.click() }}><Icon name="image" size={24} />{t('相册')}</button>
               <button type="button" className="tray-btn" tabIndex={tray ? 0 : -1} onClick={() => { setTray(false); camIn.current?.click() }}><Icon name="camera" size={24} />{t('拍照')}</button>
-              <button type="button" className={'tray-btn' + (stickers ? ' on' : '')} tabIndex={tray ? 0 : -1} aria-expanded={stickers} onClick={() => setStickers(!stickers)}><Icon name="smile" size={24} />{t('表情')}</button>
+              <button type="button" className={'tray-btn' + (stickers ? ' on' : '')} tabIndex={tray ? 0 : -1} aria-expanded={stickers} onClick={() => { setGoOpen(false); setStickers(!stickers) }}><Icon name="smile" size={24} />{t('表情')}</button>
             </div>
           </div>
         </div>

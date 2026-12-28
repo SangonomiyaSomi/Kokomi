@@ -11,11 +11,10 @@ export interface Preset {
   bias?: Record<string, number> // personality when the owner skips the sliders
 }
 
-// The hatch question offers 大肥鱼 and 哈基米 (plus 自己写, see questions.ts). 猫, 狐狸, 龙 and 兔子 were offered until
+// Formerly offered creatures kept for old data and old callers: 猫, 狐狸, 龙 and 兔子 were offered until
 // December 2026 and stay here: pets hatched as them keep their sheet, and their names, looks and so on are still
 // translated from these keys (src/life/lang/, src/i18n/areas/life.ts) when the language changes. An old client or
 // a script that still sends one of their keys gets that creature, as before.
-export const OFFERED = ['dafeifish', 'hakimi']
 
 export const PRESETS: Preset[] = [
   {

@@ -136,12 +136,12 @@ function createStore(root: string, file: string, now: () => number, log: (m: str
   /** Older calls from each pet's own `usage` table (pets, the first pet in the home, and those in the trash). */
   function backfill(before: number) {
     const dbs: { petId: string; path: string }[] = []
-    if (existsSync(join(root, 'openfish.db'))) dbs.push({ petId: 'main', path: join(root, 'openfish.db') })
+    if (existsSync(join(root, 'kokomi.db'))) dbs.push({ petId: 'main', path: join(root, 'kokomi.db') })
     for (const [dir, trash] of [[join(root, 'pets'), false], [join(root, 'trash'), true]] as const) {
       let names: string[] = []
       try { names = readdirSync(dir) } catch { continue }
       for (const name of names) {
-        const path = join(dir, name, 'openfish.db')
+        const path = join(dir, name, 'kokomi.db')
         if (!existsSync(path)) continue
         const petId = trash ? name.match(/^(.+?)-\d{4}-\d\d-\d\dT/)?.[1] : name
         if (petId) dbs.push({ petId, path })

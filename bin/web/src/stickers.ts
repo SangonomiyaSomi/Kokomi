@@ -3,7 +3,7 @@
 // 后端（bin/src）使用同一张映射，[sticker:<id>] 与发送时附带的 sticker 字段都按这里的 id 对齐。不要单独改 id 或文件。
 // 图片是原样拷贝到 public/art/memes/ 的 GIF / PNG：GIF（其中 sp3_2、sp3_3、sp3_5、sp3_8 是 24 帧动图）必须直接交给 <img> 播放，
 // 不要转成静态 canvas / webp 替换。自定义表情（id 以 cs_ 开头）不在这张表里：由后端 /api/stickers 返回，图片走 /files/。
-// 这个模块是纯数据 + 纯函数，不碰 DOM，也不依赖 i18n：手机离线引擎（mobile/standalone.ts）与网页共用它。
+// 这个模块是纯数据 + 纯函数，不碰 DOM，也不依赖 i18n：网页与测试共用它。
 
 export interface BuiltinSticker {
   /** 与后端 [sticker:<id>] 及 /api/messages 的 sticker 字段一致的 id，例如 sp1_9 */
@@ -59,27 +59,10 @@ export const MEMES_ART_BASE = '/art/memes'
 
 const BY_ID: ReadonlyMap<string, BuiltinSticker> = new Map(BUILTIN_STICKERS.map(s => [s.id, s]))
 
-/** 按名字（id / 标签 / 文件名 / 原始素材名，均不分大小写）查内置表情；找不到返回 undefined。 */
-const BY_NAME: ReadonlyMap<string, string> = (() => {
-  const m = new Map<string, string>()
-  for (const s of BUILTIN_STICKERS) {
-    for (const k of [s.id, s.label, s.file]) m.set(k.toLowerCase(), s.id)
-  }
-  return m
-})()
-
-export const isBuiltinSticker = (id: string): boolean => BY_ID.has(id)
 export const builtinSticker = (id: string): BuiltinSticker | undefined => BY_ID.get(id)
 
 /** 内置表情 id → /art/memes/<file>；未知或旧 id（huh、angry…）与自定义 cs_ 返回空串，由调用方决定显示纯文本。 */
 export function stickerSrc(id: string): string {
   const s = BY_ID.get(id)
   return s ? `${MEMES_ART_BASE}/${s.file}` : ''
-}
-
-/** 把 [sticker:…] / [表情：…] 里的名字（新 id 或中文标签）解析成内置表情 id；无法识别返回 undefined。 */
-export function resolveBuiltinStickerName(raw: string): string | undefined {
-  const k = raw.trim()
-  if (!k) return undefined
-  return BY_ID.has(k) ? k : BY_NAME.get(k.toLowerCase())
 }

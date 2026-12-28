@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 
 // Core tables. Other modules create their own tables in their create*().
-export function openDb(home: string, file = 'openfish.db'): DatabaseSync {
+export function openDb(home: string, file = 'kokomi.db'): DatabaseSync {
   const db = new DatabaseSync(join(home, file))
   db.exec(`PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA synchronous = NORMAL;`)
   db.exec(`

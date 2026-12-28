@@ -1,6 +1,6 @@
 {
   "name": "openfish",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "description": "养一条像人的大肥鱼（或者别的生物）的 personal agent harness",
@@ -24,6 +24,7 @@
     "typescript": "^5.9.0"
   },
   "dependencies": {
+    "chinese-days": "^2.0.0",
     "jpeg-js": "^0.4.4",
     "qrcode-generator": "^2.0.4"
   }

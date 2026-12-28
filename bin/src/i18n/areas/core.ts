@@ -72,7 +72,7 @@ export default {
     '配对码过期了，在电脑上重新打开配对页面': 'The pairing code expired. Open the pairing page on the computer again',
     '电脑上的 OpenFish 关掉了「允许手机连接」，要在电脑上打开「设置 → 手机配对」重新允许':
       'OpenFish on the computer has “Allow phones” off. Turn it back on under Settings → Pair a phone on the computer',
-    '这台设备还没配对。在电脑上打开 OpenFish →「设置」→「手机配对」，扫码或输入配对码':
+    '这台设备还没配对。在电脑上打开 Kokomi →「设置」→「手机配对」，扫码或输入配对码':
       "This device isn't paired yet. On the computer open OpenFish → Settings → Pair a phone, then scan the code or enter the pairing code",
     '来源不对，拒绝了这个请求': 'Request refused: wrong origin',
     '电脑操作功能还没装好': "Computer use isn't set up",
@@ -198,7 +198,7 @@ export default {
     '配对码不对': '配對碼不對',
     '配对码过期了，在电脑上重新打开配对页面': '配對碼過期了，在電腦上重新打開配對頁面',
     '电脑上的 OpenFish 关掉了「允许手机连接」，要在电脑上打开「设置 → 手机配对」重新允许': '電腦上的 OpenFish 關掉了「允許手機連線」，要在電腦上打開「設定 → 手機配對」重新允許',
-    '这台设备还没配对。在电脑上打开 OpenFish →「设置」→「手机配对」，扫码或输入配对码': '這台裝置還沒配對。在電腦上打開 OpenFish →「設定」→「手機配對」，掃 QR 碼或輸入配對碼',
+    '这台设备还没配对。在电脑上打开 Kokomi →「设置」→「手机配对」，扫码或输入配对码': '這台裝置還沒配對。在電腦上打開 Kokomi →「設定」→「手機配對」，掃 QR 碼或輸入配對碼',
     '来源不对，拒绝了这个请求': '來源不對，拒絕了這個請求',
     '电脑操作功能还没装好': '電腦操作功能還沒裝好',
     '群聊功能还没装好': '群組功能還沒裝好',
@@ -322,7 +322,7 @@ export default {
     '配对码过期了，在电脑上重新打开配对页面': 'ペアリングコードの有効期限が切れました。PC でペアリング画面を開き直してください',
     '电脑上的 OpenFish 关掉了「允许手机连接」，要在电脑上打开「设置 → 手机配对」重新允许':
       'PC 版 OpenFish で「スマホからの接続を許可」がオフになっています。PC で「設定 → スマホとペアリング」を開いて再度許可してください',
-    '这台设备还没配对。在电脑上打开 OpenFish →「设置」→「手机配对」，扫码或输入配对码':
+    '这台设备还没配对。在电脑上打开 Kokomi →「设置」→「手机配对」，扫码或输入配对码':
       'この端末はまだペアリングされていません。PC で OpenFish →「設定」→「スマホとペアリング」を開き、QR コードをスキャンするかコードを入力してください',
     '来源不对，拒绝了这个请求': '送信元が不正なため、リクエストを拒否しました',
     '电脑操作功能还没装好': 'コンピュータ操作機能はまだ準備できていません',

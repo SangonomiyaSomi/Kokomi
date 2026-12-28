@@ -21,7 +21,7 @@ export const scrub = (s: string) => s.replace(SECRET, '[已隐藏]')
  */
 export function createBaseApp(home = defaultHome(), opts: { quiet?: boolean; config?: ConfigStore; petId?: string } = {}): App & { llm: CoreLlm } {
   mkdirSync(join(home, 'logs'), { recursive: true })
-  const logFile = join(home, 'logs', 'openfish.log')
+  const logFile = join(home, 'logs', 'kokomi.log')
   const log = (scope: string, msg: string, extra?: unknown) => {
     let line = `${new Date().toISOString()} [${opts.petId && opts.petId !== 'main' ? opts.petId + ':' : ''}${scope}] ${msg}`
     if (extra !== undefined) {

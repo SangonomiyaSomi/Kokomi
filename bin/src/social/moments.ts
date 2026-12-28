@@ -100,6 +100,19 @@ function safe<T>(fn: () => T, fallback: T): T {
   }
 }
 
+/** Kokomi 只有心海：默认宠物（main）就是她。 */
+function heartPetId(hub: CoreHub): string {
+  return safe(() => hub.defaultPet(), null) || 'main'
+}
+
+/** 心海的应用实例；若尚未加载则用 hub.pet 兜底加载。 */
+function heartApp(hub: CoreHub): App | null {
+  const id = heartPetId(hub)
+  const loaded = safe<App | null>(() => hub.pets.get(id), null)
+  if (loaded) return loaded
+  return safe<App | null>(() => hub.pet(id), null)
+}
+
 function parseLikes(raw: string | null | undefined): string[] {
   if (!raw) return []
   try {
@@ -111,14 +124,16 @@ function parseLikes(raw: string | null | undefined): string[] {
   }
 }
 
-function petSummaryMap(hub: CoreHub): Map<string, PetSummary> {
+/** 单角色：只映射心海（main）的公开资料，不再遍历所有宠物。 */
+function petSummaryMap(hub: CoreHub, mainId: string): Map<string, PetSummary> {
   const map = new Map<string, PetSummary>()
-  for (const p of safe(() => hub.pets.list(), [])) map.set(p.id, p)
+  const one = safe(() => hub.pets.summary(mainId), null)
+  if (one) map.set(mainId, one)
   return map
 }
 
-function hydrateComment(row: CommentRow, pets: Map<string, PetSummary>): MomentComment {
-  const authorName = row.author_id === 'user' ? t('我') : (pets.get(row.author_id)?.profile?.name || row.author_id)
+function hydrateComment(row: CommentRow, pets: Map<string, PetSummary>, mainId: string): MomentComment {
+  const authorName = row.author_id === 'user' ? t('我') : row.author_id === mainId ? (pets.get(mainId)?.profile?.name || mainId) : row.author_id
   return {
     id: row.id,
     momentId: row.moment_id,
@@ -130,12 +145,12 @@ function hydrateComment(row: CommentRow, pets: Map<string, PetSummary>): MomentC
   }
 }
 
-function hydrateMoment(row: MomentRow, comments: CommentRow[], pets: Map<string, PetSummary>): MomentPost {
-  const summary = pets.get(row.pet_id)
+function hydrateMoment(row: MomentRow, comments: CommentRow[], pets: Map<string, PetSummary>, mainId: string): MomentPost {
+  const summary = pets.get(mainId)
   return {
     id: row.id,
-    petId: row.pet_id,
-    petName: summary?.profile?.name || row.pet_id,
+    petId: mainId,
+    petName: summary?.profile?.name || mainId,
     ...(summary?.profile?.avatar ? { petAvatar: summary.profile.avatar } : {}),
     text: row.text,
     ...(row.mood ? { mood: row.mood } : {}),
@@ -143,20 +158,22 @@ function hydrateMoment(row: MomentRow, comments: CommentRow[], pets: Map<string,
     ...(row.weather ? { weather: row.weather } : {}),
     ...(row.outfit ? { outfit: row.outfit } : {}),
     ...(row.image_url ? { imageUrl: row.image_url } : {}),
-    likes: parseLikes(row.likes_json),
-    comments: comments.map((c) => hydrateComment(c, pets)),
+    // 单角色：只显示用户的心海互动，旧的其他宠物点赞/评论不再进入页面（数据库保留不删）。
+    likes: parseLikes(row.likes_json).filter((id) => id === 'user'),
+    comments: comments.filter((c) => c.author_id === 'user' || c.author_id === mainId).map((c) => hydrateComment(c, pets, mainId)),
     createdAt: Number(row.created_at),
   }
 }
 
 function getHydratedMoment(hub: CoreHub, id: string): MomentPost | null {
   ensureMomentsTables(hub.db)
+  const mainId = heartPetId(hub)
   const row = hub.db.prepare('SELECT * FROM social_moments WHERE id = ?').get(id) as unknown as MomentRow | undefined
   if (!row) return null
   const comments = hub.db
     .prepare('SELECT * FROM social_comments WHERE moment_id = ? ORDER BY created_at ASC, rowid ASC')
     .all(id) as unknown as CommentRow[]
-  return hydrateMoment(row, comments, petSummaryMap(hub))
+  return hydrateMoment(row, comments, petSummaryMap(hub, mainId), mainId)
 }
 
 function cleanPostText(raw: string, maxLen = 220): string {
@@ -175,29 +192,14 @@ function delayScale(): number {
   return Number.isFinite(n) && n > 0 ? Math.min(1, Math.max(0.005, n)) : 1
 }
 
-function pickTargetPet(hub: CoreHub, petId?: string): { petId: string; app: App } {
-  const summaries = safe(() => hub.pets.list(), [])
-  const onboarded = summaries.filter((p) => p.onboarded && p.profile)
-
-  let chosenId: string | undefined
-  if (petId) {
-    const match = summaries.find((p) => p.id === petId)
-    if (match?.onboarded && match.profile) chosenId = match.id
-    else {
-      const maybeApp = safe(() => hub.pets.get(petId), null)
-      if (maybeApp && safe(() => maybeApp.life.profile(), null)) chosenId = petId
-    }
-  } else {
-    const awake = onboarded.find((p) => p.awake)
-    chosenId = (awake ?? onboarded[0])?.id
-  }
-
-  if (!chosenId) throw socialError(t('还没有孵化好的角色，等她出来再发朋友圈吧'), 400)
-  const app = safe(() => hub.pets.get(chosenId), null)
+/** 单角色：动态固定由心海（main）发布；忽略旧接口的 petId，不再随机/选择其他宠物。 */
+function pickTargetPet(hub: CoreHub): { petId: string; app: App } {
+  const petId = heartPetId(hub)
+  const app = heartApp(hub)
   if (!app || !safe(() => app.life.profile(), null)) {
-    throw socialError(t('还没有孵化好的角色，等她出来再发朋友圈吧'), 400)
+    throw socialError(t('心海还没有孵化好，等她出来再发朋友圈吧'), 400)
   }
-  return { petId: chosenId, app }
+  return { petId, app }
 }
 
 function buildFallbackMoment(
@@ -315,125 +317,23 @@ async function generateMomentText(
   })
 }
 
-function schedulePeerReactions(hub: CoreHub, momentId: string, authorPetId: string, authorName: string, postText: string): void {
-  const candidates = safe(() => hub.pets.list(), [])
-    .filter((p) => p.id !== authorPetId && p.awake && p.onboarded && p.profile)
-
-  if (!candidates.length) return
-
-  // Pick up to 2 other awake onboarded pets (shuffled)
-  const shuffled = [...candidates].sort(() => Math.random() - 0.5).slice(0, 2)
-  const scale = delayScale()
-
-  for (const peer of shuffled) {
-    const delayMs = Math.round((1500 + Math.random() * 2500) * scale)
-    const timer = setTimeout(() => {
-      void runPeerReaction(hub, momentId, peer.id, authorName, postText).catch(() => {})
-    }, delayMs)
-    timer.unref?.()
-  }
-}
-
-async function runPeerReaction(
-  hub: CoreHub,
-  momentId: string,
-  reactorId: string,
-  authorName: string,
-  postText: string,
-): Promise<void> {
-  // Confirm moment still exists (and DB is still open)
-  let row: MomentRow | undefined
-  try {
-    ensureMomentsTables(hub.db)
-    row = hub.db.prepare('SELECT * FROM social_moments WHERE id = ?').get(momentId) as unknown as MomentRow | undefined
-  } catch {
-    return
-  }
-  if (!row) return
-
-  const reactorApp = safe(() => hub.pets.get(reactorId), null)
-  const reactorProfile = reactorApp ? safe(() => reactorApp.life.profile(), null) : null
-  if (!reactorApp || !reactorProfile) return
-
-  // Chance to like (~75%)
-  const didLike = Math.random() < 0.75
-  if (didLike) {
-    try {
-      const likes = parseLikes(row.likes_json)
-      if (!likes.includes(reactorId)) {
-        likes.push(reactorId)
-        hub.db.prepare('UPDATE social_moments SET likes_json = ? WHERE id = ?').run(JSON.stringify(likes), momentId)
-      }
-    } catch {
-      return
-    }
-  }
-
-  // If LLM has key, leave 1 short playful in-character comment (10-40 chars) — never triggers chains!
-  if (!llmHasKey(reactorApp)) return
-  if (didLike && Math.random() > 0.7) return
-
-  const lang = petLang(reactorApp)
-  const brief = safe(() => personaBrief(reactorApp), '')
-  const utilityModel = reactorApp.config.get().provider?.utilityModel?.trim() || undefined
-  const ctl = new AbortController()
-  const timeout = setTimeout(() => ctl.abort(), 20_000)
-  timeout.unref?.()
-
-  try {
-    const res = await reactorApp.llm.chat({
-      purpose: 'social.comment',
-      model: utilityModel,
-      thinking: 'off',
-      maxTokens: 100,
-      signal: ctl.signal,
-      messages: [
-        {
-          role: 'system',
-          content: [
-            `You are ${reactorProfile.name}. You just saw your housemate ${authorName}'s Moments post.`,
-            `Write ONE short, playful, in-character comment in ${LANG_LABEL[lang]} (10-40 chars for CJK, or 1 brief casual line for English).`,
-            'No quotes around the reply, no hashtags, no AI-isms. Output ONLY the comment text.',
-          ].join('\n'),
-        },
-        {
-          role: 'user',
-          content: `Your persona:\n${brief}\n\n${authorName}'s post:\n${postText}`,
-        },
-      ],
-    })
-    const text = cleanPostText(typeof res.message?.content === 'string' ? res.message.content : '', 120)
-    if (!text) return
-    // Re-check moment wasn't deleted while LLM ran
-    const stillThere = hub.db.prepare('SELECT 1 FROM social_moments WHERE id = ?').get(momentId)
-    if (!stillThere) return
-    const cid = 'c_' + randomBytes(6).toString('hex')
-    hub.db
-      .prepare('INSERT INTO social_comments(id, moment_id, author_id, reply_to_id, text, created_at) VALUES(?,?,?,?,?,?)')
-      .run(cid, momentId, reactorId, null, text, Date.now())
-  } catch (e) {
-    reactorApp.log('social', '其他鱼评论朋友圈失败', String(e))
-  } finally {
-    clearTimeout(timeout)
-  }
-}
-
-function scheduleOwnerReply(hub: CoreHub, momentId: string, ownerPetId: string, userCommentId: string): void {
+function scheduleOwnerReply(hub: CoreHub, momentId: string, userCommentId: string): void {
   const scale = delayScale()
   const delayMs = Math.round((1000 + Math.random() * 2000) * scale)
   const timer = setTimeout(() => {
-    void runOwnerReply(hub, momentId, ownerPetId, userCommentId).catch(() => {})
+    void runOwnerReply(hub, momentId, userCommentId).catch(() => {})
   }, delayMs)
   timer.unref?.()
 }
 
-async function runOwnerReply(hub: CoreHub, momentId: string, ownerPetId: string, userCommentId: string): Promise<void> {
+async function runOwnerReply(hub: CoreHub, momentId: string, userCommentId: string): Promise<void> {
+  const mainId = heartPetId(hub)
   let row: MomentRow | undefined
   let recent: CommentRow[] = []
   try {
     ensureMomentsTables(hub.db)
     row = hub.db.prepare('SELECT * FROM social_moments WHERE id = ?').get(momentId) as unknown as MomentRow | undefined
-    if (!row) return
+    if (!row || row.pet_id !== mainId) return
     recent = hub.db
       .prepare('SELECT * FROM social_comments WHERE moment_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 8')
       .all(momentId) as unknown as CommentRow[]
@@ -441,18 +341,14 @@ async function runOwnerReply(hub: CoreHub, momentId: string, ownerPetId: string,
     return
   }
 
-  const app = safe(() => hub.pets.get(ownerPetId), null)
+  const app = heartApp(hub)
   const profile = app ? safe(() => app.life.profile(), null) : null
   if (!app || !profile) return
 
   const lang = petLang(app)
-  const pets = petSummaryMap(hub)
-  const ordered = [...recent].reverse()
+  const ordered = [...recent].filter((c) => c.author_id === 'user' || c.author_id === mainId).reverse()
   const threadText = ordered
-    .map((c) => {
-      const who = c.author_id === 'user' ? (profile.userName || t('我')) : (pets.get(c.author_id)?.profile?.name || c.author_id)
-      return `${who}: ${c.text}`
-    })
+    .map((c) => `${c.author_id === 'user' ? (profile.userName || t('我')) : profile.name}: ${c.text}`)
     .join('\n')
 
   let replyText = ''
@@ -500,7 +396,7 @@ async function runOwnerReply(hub: CoreHub, momentId: string, ownerPetId: string,
     const cid = 'c_' + randomBytes(6).toString('hex')
     hub.db
       .prepare('INSERT INTO social_comments(id, moment_id, author_id, reply_to_id, text, created_at) VALUES(?,?,?,?,?,?)')
-      .run(cid, momentId, ownerPetId, userCommentId, replyText, Date.now())
+      .run(cid, momentId, mainId, userCommentId, replyText, Date.now())
   } catch {
     // DB may have been closed during shutdown
   }
@@ -508,10 +404,12 @@ async function runOwnerReply(hub: CoreHub, momentId: string, ownerPetId: string,
 
 export function listMoments(hub: CoreHub, limit = 30): MomentPost[] {
   ensureMomentsTables(hub.db)
+  const mainId = heartPetId(hub)
   const cap = Math.max(1, Math.min(200, Math.floor(Number(limit) || 30)))
+  // 单角色：只列出心海发布的动态；旧的其他宠物动态保留在库里但不进入页面。
   const rows = hub.db
-    .prepare('SELECT * FROM social_moments ORDER BY created_at DESC, rowid DESC LIMIT ?')
-    .all(cap) as unknown as MomentRow[]
+    .prepare('SELECT * FROM social_moments WHERE pet_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?')
+    .all(mainId, cap) as unknown as MomentRow[]
   if (!rows.length) return []
 
   const ids = rows.map((r) => r.id)
@@ -530,13 +428,14 @@ export function listMoments(hub: CoreHub, limit = 30): MomentPost[] {
     list.push(c)
   }
 
-  const pets = petSummaryMap(hub)
-  return rows.map((r) => hydrateMoment(r, byMoment.get(r.id) ?? [], pets))
+  const pets = petSummaryMap(hub, mainId)
+  return rows.map((r) => hydrateMoment(r, byMoment.get(r.id) ?? [], pets, mainId))
 }
 
 export async function generateMoment(hub: CoreHub, opts?: { petId?: string; prompt?: string }): Promise<MomentPost> {
   ensureMomentsTables(hub.db)
-  const { petId, app } = pickTargetPet(hub, opts?.petId)
+  // 单角色：旧多角色接口的 petId 一律忽略，动态固定由心海发布。
+  const { petId, app } = pickTargetPet(hub)
   const profile = app.life.profile()!
   const lang = petLang(app)
   const brief = safe(() => personaBrief(app), '')
@@ -580,20 +479,21 @@ export async function generateMoment(hub: CoreHub, opts?: { petId?: string; prom
       createdAt,
     )
 
-  schedulePeerReactions(hub, id, petId, profile.name, text)
   return getHydratedMoment(hub, id)!
 }
 
-export function toggleLikeMoment(hub: CoreHub, id: string, actor = 'user'): MomentPost {
+/** 单角色：只有用户能给心海的动态点赞；旧的其他宠物点赞/多角色 actor 入口不再支持。 */
+export function toggleLikeMoment(hub: CoreHub, id: string): MomentPost {
   ensureMomentsTables(hub.db)
+  const mainId = heartPetId(hub)
   const row = hub.db.prepare('SELECT * FROM social_moments WHERE id = ?').get(id) as unknown as MomentRow | undefined
-  if (!row) throw socialError(t('这条朋友圈不见了'), 404)
+  if (!row || row.pet_id !== mainId) throw socialError(t('这条朋友圈不见了'), 404)
 
-  const who = actor.trim() || 'user'
-  const likes = parseLikes(row.likes_json)
-  const idx = likes.indexOf(who)
+  // 旧多宠物数据里其他角色的赞不再保留；只切换用户的赞。
+  const likes = parseLikes(row.likes_json).filter((who) => who === 'user')
+  const idx = likes.indexOf('user')
   if (idx >= 0) likes.splice(idx, 1)
-  else likes.push(who)
+  else likes.push('user')
 
   hub.db.prepare('UPDATE social_moments SET likes_json = ? WHERE id = ?').run(JSON.stringify(likes), id)
   return getHydratedMoment(hub, id)!
@@ -603,33 +503,35 @@ export async function addMomentComment(
   hub: CoreHub,
   id: string,
   text: string,
-  opts?: { authorId?: string; replyToId?: string },
+  opts?: { replyToId?: string },
 ): Promise<MomentPost> {
   ensureMomentsTables(hub.db)
   const clean = String(text ?? '').trim().slice(0, 500)
   if (!clean) throw socialError(t('评论内容不能为空'), 400)
 
+  const mainId = heartPetId(hub)
   const row = hub.db.prepare('SELECT * FROM social_moments WHERE id = ?').get(id) as unknown as MomentRow | undefined
-  if (!row) throw socialError(t('这条朋友圈不见了'), 404)
+  if (!row || row.pet_id !== mainId) throw socialError(t('这条朋友圈不见了'), 404)
 
-  const authorId = opts?.authorId?.trim() || 'user'
   const replyToId = opts?.replyToId?.trim() || null
   const cid = 'c_' + randomBytes(6).toString('hex')
   const createdAt = Date.now()
 
   hub.db
     .prepare('INSERT INTO social_comments(id, moment_id, author_id, reply_to_id, text, created_at) VALUES(?,?,?,?,?,?)')
-    .run(cid, id, authorId, replyToId, clean, createdAt)
+    .run(cid, id, 'user', replyToId, clean, createdAt)
 
-  if (authorId === 'user') {
-    scheduleOwnerReply(hub, id, row.pet_id, cid)
-  }
+  // 用户评论心海的动态后，由心海（固定 main）回复；不再有“其他宠物评论/回复”。
+  scheduleOwnerReply(hub, id, cid)
 
   return getHydratedMoment(hub, id)!
 }
 
 export function deleteMoment(hub: CoreHub, id: string): void {
   ensureMomentsTables(hub.db)
+  const mainId = heartPetId(hub)
+  const row = hub.db.prepare('SELECT pet_id FROM social_moments WHERE id = ?').get(id) as { pet_id: string } | undefined
+  if (!row || row.pet_id !== mainId) return
   hub.db.prepare('DELETE FROM social_comments WHERE moment_id = ?').run(id)
   hub.db.prepare('DELETE FROM social_moments WHERE id = ?').run(id)
 }

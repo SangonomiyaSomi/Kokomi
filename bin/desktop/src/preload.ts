@@ -1,5 +1,6 @@
 // Preload of the main window. Marks the page as running in the desktop app and offers a few shell functions.
 import { contextBridge, ipcRenderer } from 'electron'
+import { resolveLang, tFor } from '../../src/i18n/index.ts'
 
 const mac = process.platform === 'darwin'
 const win32 = process.platform === 'win32'
@@ -43,7 +44,7 @@ const ICON_CLOSE = '<svg viewBox="0 0 10 10" width="10" height="10" aria-hidden=
 // 注意：主页面有经典纵向滚动条（自定义的 10px 细条）时，fixed 的 right:0 会停在滚动条左侧，按钮离窗口右缘差 10px。
 // 所以标题条用 width:100vw，按钮组用 right:calc(100% - 100vw)（100% 是不含滚动条的布局宽度，100vw 是含滚动条的
 // 视口宽度）；有滚动条时按钮组向右多出滚动条宽度，无滚动条时两项相等，始终紧贴窗口真实右缘。
-const TITLEBAR_CSS = `
+const TITLEBAR_CSS = /* i18n-ok: injected CSS with Chinese comments, not user-facing copy */ `
 #openfish-titlebar {
   position: fixed; top: 0; left: 0; width: 100vw; height: 32px; box-sizing: border-box; padding: 0 146px 0 12px; margin: 0;
   font: 12px/31px "Kokomi UI", sans-serif; color: var(--text-2, #cfdcf5);
@@ -83,6 +84,7 @@ html:has(.cs-splash) #openfish-titlebar-controls .k-win-btn { color: #cfdcf5; }
 `
 function titleBar() {
   if (document.getElementById('openfish-titlebar')) return
+  const t = (zh: string) => tFor(resolveLang(document.documentElement.lang || navigator.language || 'zh-CN'), zh)
   const style = document.createElement('style')
   style.id = 'openfish-titlebar-style'
   style.textContent = TITLEBAR_CSS
@@ -96,7 +98,7 @@ function titleBar() {
   const controls = document.createElement('div')
   controls.id = 'openfish-titlebar-controls'
   controls.setAttribute('role', 'group')
-  controls.setAttribute('aria-label', '窗口控制')
+  controls.setAttribute('aria-label', t('窗口控制'))
   const makeButton = (action: 'minimize' | 'maximize' | 'close', cls: string, label: string, icon: string) => {
     const btn = document.createElement('button')
     btn.type = 'button'
@@ -108,15 +110,15 @@ function titleBar() {
     controls.appendChild(btn)
     return btn
   }
-  const minBtn = makeButton('minimize', 'k-win-min', '最小化', ICON_MINIMIZE)
-  const maxBtn = makeButton('maximize', 'k-win-max', '最大化', ICON_MAXIMIZE)
-  const closeBtn = makeButton('close', 'k-win-close', '关闭', ICON_CLOSE)
+  const minBtn = makeButton('minimize', 'k-win-min', t('最小化'), ICON_MINIMIZE)
+  const maxBtn = makeButton('maximize', 'k-win-max', t('最大化'), ICON_MAXIMIZE)
+  const closeBtn = makeButton('close', 'k-win-close', t('关闭'), ICON_CLOSE)
   document.documentElement.appendChild(controls)
 
   // 最大化/还原图标跟着窗口真实状态走：点击后由主进程执行，再把新状态广播回来；每次页面加载用同步读取对齐初始状态。
   const applyMaximized = (maximized: boolean) => {
     controls.dataset.maximized = maximized ? 'true' : 'false'
-    const label = maximized ? '还原' : '最大化'
+    const label = maximized ? t('还原') : t('最大化')
     maxBtn.innerHTML = maximized ? ICON_RESTORE : ICON_MAXIMIZE
     maxBtn.setAttribute('aria-label', label)
     maxBtn.title = label
@@ -127,6 +129,15 @@ function titleBar() {
     if (s && typeof s === 'object' && typeof (s as { maximized?: unknown }).maximized === 'boolean') applyMaximized((s as { maximized: boolean }).maximized)
     else if (typeof s === 'boolean') applyMaximized(s)
   })
+  // The page's language switch only changes <html lang>; keep the chrome labels in step without a reload.
+  new MutationObserver(() => {
+    controls.setAttribute('aria-label', t('窗口控制'))
+    minBtn.setAttribute('aria-label', t('最小化'))
+    minBtn.title = t('最小化')
+    closeBtn.setAttribute('aria-label', t('关闭'))
+    closeBtn.title = t('关闭')
+    applyMaximized(controls.dataset.maximized === 'true')
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
   minBtn.addEventListener('click', () => ipcRenderer.send('shell:window-minimize'))
   maxBtn.addEventListener('click', () => ipcRenderer.send('shell:window-toggle-maximize'))
   closeBtn.addEventListener('click', () => ipcRenderer.send('shell:window-close'))
@@ -192,6 +203,8 @@ contextBridge.exposeInMainWorld('openfishShell', {
   openExternal: (url: string): Promise<boolean> => ipcRenderer.invoke('shell:external', String(url)),
   /** Shows her own browser window (if she has one open). */
   showHerBrowser: (): Promise<boolean> => ipcRenderer.invoke('shell:her-browser'),
+  /** Opens the owner's login window using her own persistent browser profile. */
+  openHerLogin: (): Promise<{ ok: boolean; message?: string }> => ipcRenderer.invoke('shell:her-login'),
   /** Saves a backup JSON file via the native save dialog. */
   saveFile: (filename: string, content: string): Promise<{ saved: boolean; canceled?: boolean; path?: string }> =>
     ipcRenderer.invoke('shell:save-file', String(filename), String(content)),

@@ -13,7 +13,7 @@ export type { KnowledgeLevel }
 // 首次引导只保留“正常人 / AI 助手”两个档位；“傻子（小孩）”不再出现。
 export const KNOWLEDGE: { value: KnowledgeLevel; label: string; emoji: string; desc: string; excludes?: Record<string, string[]> }[] = [
   { value: 'normal', label: tk('正常人（大学学历）'), emoji: '🎓', desc: tk('日常的事和自己那一行懂，别的只知道个大概') },
-  { value: 'ai', label: tk('AI 助手（不设上限）'), emoji: '🧠', desc: tk('模型懂多少她就懂多少，说话还是她自己') },
+  { value: 'ai', label: tk('AI 助手（不设上限）'), emoji: '🧠', desc: tk('模型懂多少心海就懂多少，说话还是心海自己') },
 ]
 
 /** 旧版本保存的 kid/低档同义值不再作为选项；读取时统一按 normal 兼容，AI 档保持。 */
@@ -39,16 +39,16 @@ export const RELATIONS: { value: string; label: string; emoji: string; desc: str
 
 type Opt = { value: string; label: string; desc?: string; emoji?: string; excludes?: Record<string, string[]> }
 
-/** 首次引导只有四题：C1 她该怎么叫你 / C4 你们是什么关系 / C6 她懂多少东西 / C9 她的作息。 */
+/** 首次引导只有四题：C1 心海该怎么叫你 / C4 你们是什么关系 / C6 心海懂多少东西 / C9 心海的作息。 */
 export function questions(lang: Lang = getLang()): OnboardingQuestion[] {
   const t = (zh: string) => tFor(lang, zh)
   const tr = <T extends Opt>(o: T): T => ({ ...o, label: t(o.label), ...(o.desc ? { desc: t(o.desc) } : {}) })
   return [
-    { id: 'userName', title: t('她该怎么叫你？'), type: 'text', placeholder: t('比如：小明、老板、主人'), optional: true, default: '',
-      hint: t('不填的话她就直接叫你「你」') },
+    { id: 'userName', title: t('心海该怎么叫你？'), type: 'text', placeholder: t('比如：小明、老板、主人'), optional: true, default: '',
+      hint: t('不填的话心海就直接叫你「你」') },
     { id: 'relation', title: t('你们是什么关系？'), type: 'single', optional: true, default: 'friend', options: RELATIONS.map(tr) },
-    { id: 'knowledge', title: t('她懂多少东西？'), type: 'single', optional: true, default: 'normal', options: KNOWLEDGE.map(tr),
-      hint: t('以后在设置里也能改。让她干活的时候，不懂的她会去查') },
-    { id: 'sleep', title: t('她的作息'), type: 'single', optional: true, default: 'normal', options: SLEEP.map(({ value, label, emoji, desc }) => tr({ value, label, emoji, desc })) },
+    { id: 'knowledge', title: t('心海懂多少东西？'), type: 'single', optional: true, default: 'normal', options: KNOWLEDGE.map(tr),
+      hint: t('以后在设置里也能改。让心海干活的时候，不懂的心海会去查') },
+    { id: 'sleep', title: t('心海的作息'), type: 'single', optional: true, default: 'normal', options: SLEEP.map(({ value, label, emoji, desc }) => tr({ value, label, emoji, desc })) },
   ]
 }

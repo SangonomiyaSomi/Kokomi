@@ -119,7 +119,6 @@ export function decrypt(data: Buffer, key: Buffer): Buffer {
   const d = createDecipheriv('aes-128-ecb', key, null)
   return Buffer.concat([d.update(data), d.final()])
 }
-export const paddedSize = (n: number) => (Math.floor(n / 16) + 1) * 16
 /** An inbound key is hex (image_item.aeskey) or base64 of either 16 raw bytes or of the 32-char hex string. */
 export function readKey(hex?: string, b64?: string): Buffer | null {
   if (hex && /^[0-9a-f]{32}$/i.test(hex)) return Buffer.from(hex, 'hex')

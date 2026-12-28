@@ -8,7 +8,7 @@ export const STICKERS: [string, string][] = BUILTIN_STICKERS.map(s => [s.id, s.l
 /** 表情的中文标签（图片上写的字）；未知或已退役的 id 原样返回，不再对应任何旧图。 */
 export const stickerName = (id: string) => builtinSticker(id)?.label ?? id
 /** 读屏说明：图片上的字就是中文标签，各种语言下都照原样念出，不翻成别的词。 */
-export const stickerAlt = (id: string) => `表情：${stickerName(id)}`
+export const stickerAlt = (id: string) => `表情：${stickerName(id)}` // i18n-ok: the prefix is read as-is in every language, like the label printed on the sticker
 /** 内置表情 id → /art/memes/<file>（GIF / PNG 原图）；自定义 cs_ 与未知 / 旧 id 返回空串，由调用方显示纯文本或走 /files/。 */
 export { stickerSrc }
 
@@ -51,8 +51,6 @@ export const isWhale = (p: PetProfile | null) => {
   if (sp && !WHALE_SPECIES.test(sp)) return false
   return !!avatarUrl(p)
 }
-export const characterOf = (p: PetProfile | null): 'whale' | 'hakimi' | 'other' =>
-  isHakimi(p) ? 'hakimi' : isWhale(p) ? 'whale' : 'other'
 /** 她的名字；档案还没读到时，默认就是心海。 */
 export const petName = (p: PetProfile | null) => p?.name || t('心海')
 

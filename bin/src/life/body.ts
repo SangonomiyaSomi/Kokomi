@@ -15,7 +15,7 @@ function foodName(what: string): string {
   return d ? d.name[lang] : localName(lang, what)
 }
 import { CARE, careText } from './lang/body.ts'
-import { HOUR, MIN, clamp, dayKey } from './util.ts'
+import { HOUR, MIN, dayKey } from './util.ts'
 
 export interface Boost { at: number; fullness: number; energy: number }
 interface Gifts {
@@ -328,5 +328,3 @@ export function createBody(d: BodyDeps) {
 
   return { boostAt, careMenu, care, eatOrDrink, tool, poke, takeNotes, bands: bandsOf, MENU }
 }
-export type BodyEngine = ReturnType<typeof createBody>
-export const clampBody = (x: number) => Math.round(clamp(x))

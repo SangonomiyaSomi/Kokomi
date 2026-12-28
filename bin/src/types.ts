@@ -57,12 +57,15 @@ export interface Config {
     thinking?: ThinkingLevel } // thinking for chat replies, default 'low'
   tools: { workspace: string; approval: 'ask' | 'auto'; disabled: string[]; searchProvider: string; searchKey: string; mcpServers?: McpServerConfig[] }
   ui: { fontScale: number; sound: boolean; notifications: boolean; theme: ThemeId; showThinking: boolean; language?: Lang | 'system' }
-  computer: { enabled: boolean; desktop: boolean; maxMinutes: number; pace?: BrowsePace; selfStart?: boolean; allowAll?: boolean; browserSound?: boolean; browserHidden?: boolean } // her own browser window / also the real desktop / session limit (0 = unlimited) / browse speed + remark pace / may scroll Douyin by herself when idle / auto-allow browser actions (never payments/passwords) / browser audio on by default / keep her browser window hidden in the background (shown only when she needs you)
+  computer: { enabled: boolean; desktop: boolean; maxMinutes: number; pace?: BrowsePace; selfStart?: boolean; allowAll?: boolean; browserSound?: boolean; browserHidden?: boolean; quietHours?: QuietHours } // her own browser window / also the real desktop / session limit (0 = unlimited) / browse speed + remark pace / may browse Bilibili by herself when idle / auto-allow browser actions (never payments/passwords) / browser audio on by default / keep her browser window hidden in the background (shown only when she needs you)
   server: { port: number; lan: boolean }
   onboarded: boolean
   lang?: Lang; langChosen?: boolean; petProvider?: PetProvider | null // round 3, per pet: the language she speaks (set at hatch from the UI language); her own provider/model/thinking instead of the shared one
 }
 export type BrowsePace = 'fast' | 'normal' | 'slow'
+export type QuietHoursMode = 'daily' | 'weekdays' | 'workdays' | 'holidays'
+/** 「闲着的时候可以自己去刷」的免刷时段（电脑本地时间）；workdays = 法定工作日（含调休上班日），holidays = 法定节假日/休息日（调休上班日除外）。 */
+export interface QuietHours { enabled: boolean; start: string; end: string; mode: QuietHoursMode }
 export interface PetProvider { id: string; model: string; thinking?: ThinkingLevel; profileId?: string } // the key stays the shared one of that provider or a named profile
 export type ThinkingLevel = 'off' | 'low' | 'medium' | 'high'
 export type ThemeId = 'system' | 'light' | 'dark' | 'navy' // default 'system' (light or dark)
@@ -102,7 +105,7 @@ export interface CustomSticker {
   id: string // 'cs_' + random hex
   label: string // short display name / meaning (1..20 chars)
   fileId: string // uploaded file id in files store
-  url: string // '/files/<fileId>' (or hydrated dataUrl in mobile standalone)
+  url: string // '/files/<fileId>'（或动态内嵌的 dataUrl）
   createdAt: number
 }
 

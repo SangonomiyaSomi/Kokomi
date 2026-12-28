@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 export const SHELL_SCHEME = 'openfish-shell'
-const FILES = new Set(['bar.html', 'viewer.html', 'loading.html'])
+const FILES = new Set(['bar.html', 'viewer.html', 'loading.html', 'login.html'])
 // 壳页面（loading.html / bar.html / viewer.html）只能读取 out 下这些固定资源：全部是字面量白名单，
 // 不做目录前缀放行、不拼接猜测、不允许 .. 或任意路径；不在表里的一律 404。
 // 第五轮启动画面：只用星点/光束/原创水纹与统一字体。六个项目原创的抽象前导徽记 PNG（c01..c06 dark/lit 与

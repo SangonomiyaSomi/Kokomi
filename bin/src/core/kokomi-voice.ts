@@ -2,7 +2,7 @@
 //
 // It turns one of her finished bubbles into a cached WAV by asking the loopback TTS service in
 // the app's bundled local TTS service (resources/tts/tts_server.py). It never sends text to a third-party service: the only endpoint it calls
-// is KOKOMI_TTS_URL (default http://127.0.0.1:9880). Set KOKOMI_TTS=0 to disable the add-on.
+// is KOKOMI_TTS_URL (default http://127.0.0.1:9881). Set KOKOMI_TTS=0 to disable the add-on.
 //
 // The bubble text is read from OpenFish's own bubbles table by message id; the browser cannot submit
 // arbitrary text for synthesis. Cache files live under <OPENFISH_HOME>/kokomi-voice/<bubbleId>.{wav,json}
@@ -11,9 +11,10 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { App } from '../types.ts'
+import { t } from '../i18n/index.ts'
 
 export const KOKOMI_VOICE_MAX_CHARS = 600
-const DEFAULT_TTS_URL = 'http://127.0.0.1:9880'
+const DEFAULT_TTS_URL = 'http://127.0.0.1:9881'
 
 export interface KokomiVoiceConfig { enabled: boolean; url: string; maxChars: number }
 
@@ -104,15 +105,15 @@ export async function voiceStatus(): Promise<{ enabled: boolean; available: bool
  */
 export async function getBubbleVoice(app: App, row: VoiceBubbleRow): Promise<{ wav: Buffer; meta: KokomiVoiceMeta; cached: boolean }> {
   const c = voiceConfig()
-  if (!c.enabled) throw new VoiceError(503, 'voice_disabled', '语音功能已关闭（KOKOMI_TTS=0）')
+  if (!c.enabled) throw new VoiceError(503, 'voice_disabled', t('语音功能已关闭（KOKOMI_TTS=0）'))
   const id = String(row.id ?? '')
   const role = String(row.role ?? '')
   const text = String(row.text ?? '').trim()
-  if (!validId(id)) throw new VoiceError(400, 'bad_id', '消息编号不合法')
-  if (role !== 'pet') throw new VoiceError(400, 'not_pet', '只有她的气泡可以被朗读')
+  if (!validId(id)) throw new VoiceError(400, 'bad_id', t('消息编号不合法'))
+  if (role !== 'pet') throw new VoiceError(400, 'not_pet', t('只有她的气泡可以被朗读'))
   const chars = Array.from(text).length
-  if (!chars) throw new VoiceError(422, 'empty_text', '这条气泡没有可以朗读的文字')
-  if (chars > c.maxChars) throw new VoiceError(422, 'text_too_long', `单条语音最长 ${c.maxChars} 个字符`)
+  if (!chars) throw new VoiceError(422, 'empty_text', t('这条气泡没有可以朗读的文字'))
+  if (chars > c.maxChars) throw new VoiceError(422, 'text_too_long', t('单条语音最长 {max} 个字符', { max: c.maxChars }))
 
   const sha = textHash(text)
   const cached = readCached(app, id, sha)
@@ -127,7 +128,7 @@ export async function getBubbleVoice(app: App, row: VoiceBubbleRow): Promise<{ w
       signal: AbortSignal.timeout(180_000),
     })
   } catch {
-    throw new VoiceError(503, 'tts_unreachable', '本机语音服务没有响应；请确认 TTS 模型文件已放入数据目录的 tts 文件夹（%USERPROFILE%\\.kokomi\\tts），然后重新打开 Kokomi')
+    throw new VoiceError(503, 'tts_unreachable', t('本机语音服务没有响应；请确认 TTS 模型文件已放入数据目录的 tts 文件夹（%USERPROFILE%\\.kokomi\\tts），然后重新打开 Kokomi'))
   }
   if (!r.ok) {
     let detail = ''
@@ -135,13 +136,13 @@ export async function getBubbleVoice(app: App, row: VoiceBubbleRow): Promise<{ w
       const j = await r.json() as { error?: { message?: string } | string }
       detail = typeof j.error === 'string' ? j.error : String(j.error?.message ?? '')
     } catch { /* ignore unreadable error body */ }
-    throw new VoiceError(r.status === 413 ? 422 : 503, 'tts_failed', '语音服务未能合成这条消息' + (detail ? '：' + detail.slice(0, 120) : ''))
+    throw new VoiceError(r.status === 413 ? 422 : 503, 'tts_failed', t('语音服务未能合成这条消息') + (detail ? t('：{detail}', { detail: detail.slice(0, 120) }) : ''))
   }
   const mime = String(r.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
-  if (!['audio/wav', 'audio/x-wav', 'audio/wave'].includes(mime)) throw new VoiceError(503, 'bad_tts_response', '语音服务返回的不是 WAV 音频')
-  if (String(r.headers.get('x-kokomi-synthetic') ?? '').toLowerCase() !== 'true') throw new VoiceError(503, 'unmarked_tts_response', '语音服务没有标注「合成语音」，已拒绝使用')
+  if (!['audio/wav', 'audio/x-wav', 'audio/wave'].includes(mime)) throw new VoiceError(503, 'bad_tts_response', t('语音服务返回的不是 WAV 音频'))
+  if (String(r.headers.get('x-kokomi-synthetic') ?? '').toLowerCase() !== 'true') throw new VoiceError(503, 'unmarked_tts_response', t('语音服务没有标注「合成语音」，已拒绝使用'))
   const wav = Buffer.from(await r.arrayBuffer())
-  if (!isWav(wav)) throw new VoiceError(503, 'bad_wav', '语音服务返回的 WAV 无效')
+  if (!isWav(wav)) throw new VoiceError(503, 'bad_wav', t('语音服务返回的 WAV 无效'))
 
   const meta: KokomiVoiceMeta = {
     schema: 1,
@@ -193,15 +194,15 @@ export function readVoiceSettings(app: App): KokomiVoiceSettings {
 export function updateVoiceSettings(app: App, patch: unknown): KokomiVoiceSettings {
   const p = (patch && typeof patch === 'object' ? patch : {}) as Record<string, unknown>
   const unknown = Object.keys(p).filter(k => !['autoRead', 'cacheLimit'].includes(k))
-  if (unknown.length) throw new VoiceError(400, 'unsupported_fields', '可修改的只有 autoRead 与 cacheLimit')
+  if (unknown.length) throw new VoiceError(400, 'unsupported_fields', t('可修改的只有 autoRead 与 cacheLimit'))
   const next = { ...readVoiceSettings(app) }
   if ('autoRead' in p) {
-    if (typeof p.autoRead !== 'boolean') throw new VoiceError(400, 'bad_autoRead', 'autoRead 必须是 true 或 false')
+    if (typeof p.autoRead !== 'boolean') throw new VoiceError(400, 'bad_autoRead', t('autoRead 必须是 true 或 false'))
     next.autoRead = p.autoRead
   }
   if ('cacheLimit' in p) {
     const n = p.cacheLimit
-    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > MAX_VOICE_CACHE_LIMIT) throw new VoiceError(400, 'bad_cacheLimit', `cacheLimit 必须是 0–${MAX_VOICE_CACHE_LIMIT} 的整数（0 = 不限）`)
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > MAX_VOICE_CACHE_LIMIT) throw new VoiceError(400, 'bad_cacheLimit', t('cacheLimit 必须是 0–{max} 的整数（0 = 不限）', { max: MAX_VOICE_CACHE_LIMIT }))
     next.cacheLimit = n
   }
   mkdirSync(dirOf(app), { recursive: true })

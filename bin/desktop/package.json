@@ -1,7 +1,7 @@
 {
   "name": "kokomi-desktop",
   "productName": "Kokomi",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "description": "心海 · Kokomi 桌面版（基于 OpenFish 0.7.4，MITNC-1.0）",

@@ -80,11 +80,6 @@ function supportsOpenAiAudioTarget(target: ActiveProviderTarget, openAiBaseUrl?:
   return flavor.api !== 'anthropic' && /audio/i.test(target.model)
 }
 
-export function canAnalyzeYouTubeWithGemini(app: App, opts?: Pick<MediaAnalysisOpts, 'geminiBaseUrl'>): boolean {
-  const target = resolveActiveProvider(app.config.get().provider)
-  return isOfficialGeminiTarget(target, opts?.geminiBaseUrl) && !!target.model.replace(/^models\//, '').trim()
-}
-
 export function canAnalyzeAudio(app: App, opts?: Pick<MediaAnalysisOpts, 'geminiBaseUrl' | 'openAiBaseUrl'>): boolean {
   const target = resolveActiveProvider(app.config.get().provider)
   return isOfficialGeminiTarget(target, opts?.geminiBaseUrl) || supportsOpenAiAudioTarget(target, opts?.openAiBaseUrl)

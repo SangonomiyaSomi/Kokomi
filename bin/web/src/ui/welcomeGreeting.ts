@@ -13,6 +13,8 @@
  * 映射与校验见 artifacts/voice/kokomi-e2e/r5/greeting-map.json。
  */
 
+import { tk } from '../../../src/i18n/index.ts'
+
 export type GreetingKey = 'morning' | 'noon' | 'evening'
 
 export interface Greeting {
@@ -70,22 +72,22 @@ export interface GreetingDebugStatus {
 export const GREETINGS: Readonly<Record<GreetingKey, Greeting>> = Object.freeze({
   morning: Object.freeze({
     key: 'morning',
-    title: '早上好',
-    transcript: '早安。我刚刚读到一段有趣的兵法，要一起研究一下吗？',
+    title: tk('早上好'),
+    transcript: '早安。我刚刚读到一段有趣的兵法，要一起研究一下吗？', // i18n-ok: original Chinese game voice transcript; the subtitle must match the recorded audio
     src: '/audio/greetings/morning.wav',
     hours: '05:00–11:29',
   }),
   noon: Object.freeze({
     key: 'noon',
-    title: '中午好',
-    transcript: '下午的作战方案要进行一些修正，这样可以保证更高的效率。',
+    title: tk('中午好'),
+    transcript: '下午的作战方案要进行一些修正，这样可以保证更高的效率。', // i18n-ok: original Chinese game voice transcript; the subtitle must match the recorded audio
     src: '/audio/greetings/noon.wav',
     hours: '11:30–17:59',
   }),
   evening: Object.freeze({
     key: 'evening',
-    title: '晚上好',
-    transcript: '嗯？这么快就到晚上了？跟你在一起，时间总是会过得格外快。',
+    title: tk('晚上好'),
+    transcript: '嗯？这么快就到晚上了？跟你在一起，时间总是会过得格外快。', // i18n-ok: original Chinese game voice transcript; the subtitle must match the recorded audio
     src: '/audio/greetings/evening.wav',
     hours: '18:00–04:59',
   }),

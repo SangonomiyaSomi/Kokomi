@@ -30,6 +30,7 @@ import v060 from './v060.ts'
 import hakimi from './hakimi.ts'
 import mobile from './mobile.ts'
 import kokomiCopy from './kokomi-copy.ts'
+import v070 from './v070.ts'
 
-export const areas: AreaDict[] = [activity, computer, core, desktop, life, memory, rooms, skills, tools, web, webNew, body, sleep, weather, room, web4, stats, channels, channelsQq, channelsWechat, contact, tutorial, v04, v041, v050, v051, v060, hakimi, mobile, kokomiCopy]
-export const areaNames = ['activity', 'computer', 'core', 'desktop', 'life', 'memory', 'rooms', 'skills', 'tools', 'web', 'web-new', 'body', 'sleep', 'weather', 'room', 'web4', 'stats', 'channels', 'channels-qq', 'channels-wechat', 'contact', 'tutorial', 'v04', 'v041', 'v050', 'v051', 'v060', 'hakimi', 'mobile', 'kokomi-copy']
+export const areas: AreaDict[] = [activity, computer, core, desktop, life, memory, rooms, skills, tools, web, webNew, body, sleep, weather, room, web4, stats, channels, channelsQq, channelsWechat, contact, tutorial, v04, v041, v050, v051, v060, hakimi, mobile, kokomiCopy, v070]
+export const areaNames = ['activity', 'computer', 'core', 'desktop', 'life', 'memory', 'rooms', 'skills', 'tools', 'web', 'web-new', 'body', 'sleep', 'weather', 'room', 'web4', 'stats', 'channels', 'channels-qq', 'channels-wechat', 'contact', 'tutorial', 'v04', 'v041', 'v050', 'v051', 'v060', 'hakimi', 'mobile', 'kokomi-copy', 'v070']

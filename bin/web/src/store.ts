@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { api, ApiError, apiPet, createMobileEventSource, setApiPet, type PetPatch } from './api.ts'
 import type {
   Activity, AppEvent, Approval, Boot, ChatMessage, Config, ContextStats, CustomSticker, DeepPartial, ImageRef, LifeEvent, PetProfile, PetStatus, PetSummary,
-  Room, ToolRun, WireEvent, CareEvent, CareItem, CareRequest, WardrobeState, WeatherInfo,
+  Room, ToolRun, WireEvent, CareEvent, CareItem, WardrobeState, WeatherInfo,
 } from './api.ts'
 import { r4 } from './api-r4.ts'
 import { adoptServerUi, setScale, setTheme } from './theme.ts'
@@ -191,16 +191,12 @@ export function openPet(id: string) {
   void loadPet(id)
   // 程序图标固定为项目原创抽象图标（/art/app-icon/），不再随头像改写标签页 favicon。
 }
-/** Clears the open view; 单角色下桌面端随即回到心海的聊天。 */
-export const closeView = () => set({ view: null })
 /** Keeps memory / settings / her room on 心海 (the only pet there is). */
 export function focusPet(id: string) {
   setApiPet(id)
   set(s => ({ petId: id, view: s.view ? { kind: 'pet', id } : s.view }))
   void loadPet(id)
 }
-
-export function setListOpen(listOpen: boolean) { set({ listOpen }); save('openfish:list', listOpen ? '1' : '0') }
 
 // ---------- one pet ----------
 function mergeMessages<T extends { id: string; clientId?: string; ts: number }>(list: T[], incoming: T[]): T[] {
@@ -473,9 +469,6 @@ export interface Incoming { view: NonNullable<View>; from: string; text: string;
 type Listener = (m: Incoming) => void
 const listeners = new Set<Listener>()
 export const onIncoming = (f: Listener) => { listeners.add(f); return () => { listeners.delete(f) } }
-/** Kept for older callers: only her own chat messages. */
-export const onPetMessage = (f: (m: ChatMessage) => void) => onIncoming(x => { if (x.view.kind === 'pet') f({ id: '', role: 'pet', text: x.text, images: [], sticker: x.sticker, ts: Date.now(), turnId: '' }) })
-
 function incoming(v: NonNullable<View>, from: string, m: { text: string; images: ImageRef[]; sticker?: string; ts: number }) {
   const visible = onScreen(v)
   const muted = !!summaryOf(v.id)?.muted
@@ -573,8 +566,6 @@ function gotCare(id: string, c: CareEvent) {
 export async function loadCareMenu(id = state.petId) {
   try { const careMenu = await r4.careMenu(id); setPet(id, { careMenu }) } catch { if (!petState(id).careMenu) setPet(id, { careMenu: [] }) } // an older server: nothing to hand her
 }
-/** Hands her something from the room tray or the composer; the server's answer says what she did. Throws ApiError. */
-export const giveCare = (r: CareRequest, id = state.petId) => r4.care(r, id)
 export async function refreshWardrobe(id = state.petId) {
   try { const wardrobe = await r4.wardrobe(id); setPet(id, { wardrobe }) } catch { /* an older server: no wardrobe */ }
 }

@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import type { Config, ConfigStore, DeepPartial, Lang, McpServerConfig, PetProvider, ProviderProfile, ThinkingLevel } from '../types.ts'
 import { isProviderId, keySlot, presetOf, sameOrigin } from './providers.ts'
 import { contextShape } from './llm.ts'
+import { cleanQuietHours, DEFAULT_QUIET_HOURS } from './quiet-hours.ts'
 
 // DeepSeek (checked against api-docs.deepseek.com, 2026-12): `deepseek-flash` has a 1M context, vision,
 // tool calls, JSON output and prefix caching on by default. We keep the context at 256k by default anyway:
@@ -16,8 +17,8 @@ export function defaultConfig(home: string): Config {
     // The workspace sits in the user's home, outside the data dir (the tools refuse to touch the data dir).
     tools: { workspace: process.env.OPENFISH_WORKSPACE || join(homedir(), '.kokomi', 'workspace'), approval: 'ask', disabled: [], searchProvider: 'auto', searchKey: '' },
     ui: { fontScale: 1, sound: true, notifications: true, theme: 'system', showThinking: true, language: 'system' },
-    computer: { enabled: true, desktop: false, maxMinutes: 30, pace: 'normal', selfStart: false, allowAll: false, browserSound: false, browserHidden: false },
-    server: { port: 5210, lan: false },
+    computer: { enabled: true, desktop: false, maxMinutes: 30, pace: 'normal', selfStart: false, allowAll: false, browserSound: false, browserHidden: false, quietHours: { ...DEFAULT_QUIET_HOURS } },
+    server: { port: 5211, lan: false },
     onboarded: false,
   }
 }
@@ -69,6 +70,10 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 /** Old config files (round 1) have no provider.id/keys, no theme, no computer section, and a bigger font. */
 export function migrateConfig(raw: any): any {
   if (!isObj(raw)) return raw
+  // 5210 was the old shared default (also used by OpenFish). Move it to Kokomi's own default
+  // so both apps can run side by side; an explicitly chosen other port is kept as-is.
+  const srv: any = isObj(raw.server) ? raw.server : null
+  if (srv && srv.port === 5210) srv.port = 5211
   const p: any = isObj(raw.provider) ? raw.provider : null
   if (p && typeof p.id !== 'string') {
     const url = String(p.baseUrl ?? '')
@@ -192,6 +197,7 @@ export function sanitizeConfig(c: Config, def: Config): Config {
   const shape = contextShape(out.context.maxTokens)
   const { reserveTokens: r, keepRecentTokens: k } = out.context
   if (!(r > 0 && r < out.context.maxTokens / 2 && k > 0 && k < out.context.maxTokens / 2)) out.context = { ...out.context, ...shape }
+  out.computer.quietHours = cleanQuietHours(out.computer.quietHours, def.computer.quietHours ?? DEFAULT_QUIET_HOURS)
   return out
 }
 

@@ -214,7 +214,7 @@ function MomentsView() {
   return (
     <div className="feed-section">
       <div className="feed-action-bar">
-        <p className="feed-subtitle">{t('她们平时的小日常，点个赞或留句话她们会回你')}</p>
+        <p className="feed-subtitle">{t('心海平时的小日常，点个赞或留句话她会回你')}</p>
         <div className="feed-action-controls">
           <button
             type="button"
@@ -224,7 +224,7 @@ function MomentsView() {
           >
             {posting
               ? <><span className="spinner feed-btn-spinner" /><span>{t('正在写动态…')}</span></>
-              : <><Icon name="spark" size={16} /><span>{t('让她们发一条')}</span></>}
+              : <><Icon name="spark" size={16} /><span>{t('让心海发一条')}</span></>}
           </button>
           <button
             type="button"
@@ -257,7 +257,7 @@ function MomentsView() {
           <div className="feed-empty-ic" aria-hidden="true">
             <Icon name="heart" size={30} />
           </div>
-          <p>{t('朋友圈还是空的，催她们发第一条动态吧')}</p>
+          <p>{t('朋友圈还是空的，催心海发第一条动态吧')}</p>
           <button
             type="button"
             className="btn primary"
@@ -545,11 +545,8 @@ function MomentCard({
 }
 
 function DiaryView() {
-  const pets = useStore(s => s.pets)
-  const activePetId = useStore(s => s.petId)
-
-  // 单角色：日记只写心海的，不再有“选择谁的日记”。
-  const diaryPetId = activePetId || 'main'
+  // 单角色：日记只写心海的；不再按角色切换，也不再传 ?pet= 或 petId。
+  const profile = useStore(s => s.profile)
   const [entries, setEntries] = useState<DiaryEntry[] | null>(null)
   const [err, setErr] = useState('')
   const [generating, setGenerating] = useState(false)
@@ -557,20 +554,18 @@ function DiaryView() {
 
   const seq = useRef(0)
   const mounted = useRef(true)
-  const diaryPetRef = useRef(diaryPetId)
-  diaryPetRef.current = diaryPetId
 
   useEffect(() => {
     mounted.current = true
     return () => { mounted.current = false }
   }, [])
 
-  const load = useCallback(async (petId: string) => {
+  const load = useCallback(async () => {
     const n = ++seq.current
     setEntries(null)
     setErr('')
     try {
-      const list = await api.diaryList(petId, 30)
+      const list = await api.diaryList(30)
       if (!mounted.current || n !== seq.current) return
       setEntries([...list].sort((a, b) => b.day.localeCompare(a.day)))
     } catch (e) {
@@ -579,20 +574,18 @@ function DiaryView() {
     }
   }, [])
 
-  useEffect(() => { void load(diaryPetId) }, [diaryPetId, load])
+  useEffect(() => { void load() }, [load])
 
   const todayStr = localTodayStr()
   const hasToday = !!entries?.some(e => e.day === todayStr)
-  const selectedProfile = resolvePetProfile(diaryPetId, pets)
-  const selectedName = petName(selectedProfile)
+  const selectedName = petName(profile)
 
   const handleGenerate = async () => {
     if (generating) return
     setGenerating(true)
-    const targetPet = diaryPetId
     try {
-      const created = await api.generateDiary({ day: todayStr, force: hasToday }, targetPet)
-      if (!mounted.current || targetPet !== diaryPetRef.current) return
+      const created = await api.generateDiary({ day: todayStr, force: hasToday })
+      if (!mounted.current) return
       setEntries(prev => mergeDiary(prev ?? [], created))
       setErr('')
     } catch (e) {
@@ -604,10 +597,9 @@ function DiaryView() {
 
   const handleDelete = async (entry: DiaryEntry) => {
     setDeleting(null)
-    const targetPet = diaryPetId
     try {
-      await api.deleteDiary(entry.day, targetPet)
-      if (!mounted.current || targetPet !== diaryPetRef.current) return
+      await api.deleteDiary(entry.day)
+      if (!mounted.current) return
       setEntries(prev => prev?.filter(e => e.day !== entry.day) ?? null)
       toast(t('已删除'))
     } catch (e) {
@@ -636,7 +628,7 @@ function DiaryView() {
       {err && (
         <div className="state error" role="alert">
           <p>{err}</p>
-          <button type="button" className="btn" onClick={() => void load(diaryPetId)}>{t('再试一次')}</button>
+          <button type="button" className="btn" onClick={() => void load()}>{t('再试一次')}</button>
         </div>
       )}
 

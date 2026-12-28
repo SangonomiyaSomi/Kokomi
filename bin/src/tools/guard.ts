@@ -40,6 +40,24 @@ export function createGuard(app: App) {
     return [...HOME_SECRETS.map((p) => path.join(home, p)), ...SYSTEM_SECRETS, app.home].map(realpathLoose)
   }
 
+  /**
+   * POSIX system paths such as `/etc/ssh` are drive-relative on Windows: the target is resolved against the
+   * workspace's drive (`C:\etc\ssh`) while SYSTEM_SECRETS above resolve against the process cwd's drive
+   * (`D:\etc\ssh` when started from another disk). Match the system paths on whichever drive the target used.
+   */
+  function isSystemSecret(real: string, ws: string): boolean {
+    if (process.platform !== 'win32') return false
+    const m = /^([a-zA-Z]):[\\/](.*)$/.exec(real)
+    if (!m) return false
+    const rest = m[2].replace(/\\/g, '/').toLowerCase()
+    return SYSTEM_SECRETS.some((s) => {
+      const rel = s.slice(1).toLowerCase() // SYSTEM_SECRETS entries start with '/'
+      if (rest !== rel && !rest.startsWith(rel + '/')) return false
+      const d = `${m[1]}:\\${rel.replace(/\//g, '\\')}`
+      return !(isInside(real, ws) && isInside(ws, d))
+    })
+  }
+
   function resolve(p: unknown): Resolved {
     const ws = workspaceDir(app)
     const raw = typeof p === 'string' && p.trim() ? expandHome(p.trim()) : '.'
@@ -58,7 +76,7 @@ export function createGuard(app: App) {
     const ws = workspaceDir(app)
     // A workspace may sit inside a blocked place (e.g. the data dir) and stays usable; a workspace that contains one
     // (the whole disk, the home folder) does not unlock it.
-    if (blockedDirs().some((d) => isInside(real, d) && !(isInside(real, ws) && isInside(ws, d)))) return t('这个位置放的是密码、密钥、浏览器资料或者我自己的数据，不能碰。')
+    if (isSystemSecret(real, ws) || blockedDirs().some((d) => isInside(real, d) && !(isInside(real, ws) && isInside(ws, d)))) return t('这个位置放的是密码、密钥、浏览器资料或者我自己的数据，不能碰。')
     if (SECRET_FILE.test(path.basename(real))) return t('这个文件看起来是密钥或密码文件，不能碰。')
     return null
   }

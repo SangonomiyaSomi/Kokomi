@@ -1,5 +1,5 @@
 // What she wears: the outfit catalog, the temperature bands, the season rule (SPEC4 §5). Pure: no node imports.
-import type { Lang, Outfit, WeatherNow } from '../types.ts'
+import type { Outfit, WeatherNow } from '../types.ts'
 import { tFor, tk } from '../i18n/index.ts'
 
 /** Names are zh-CN keys (tFor(lang, name)); bands are the daily feels-like, rounded to whole degrees. */
@@ -100,5 +100,3 @@ export function findOutfit(list: Outfit[], query: string): Outfit | undefined {
   if (inName.length) return inName.sort((a, b) => a.name.length - b.name.length)[0]
   return part[0]
 }
-
-export const outfitName = (lang: Lang, o: Outfit) => tFor(lang, o.name)

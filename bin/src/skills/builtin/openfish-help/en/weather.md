@@ -1,5 +1,5 @@
 ---
-keywords: weather, rain, snow, cold, hot, temperature, city, place, location, locate, clothes, wear, outfit, change clothes, pajamas
+keywords: weather, rain, snow, cold, hot, temperature, city, place, location, locate, clothes, wear, outfit, change clothes, pajamas, wardrobe, closet, dress up, what to wear
 ---
 # Weather and what to wear
 In "{{ui:设置}} → {{ui:天气}}" (the weather place is shared):

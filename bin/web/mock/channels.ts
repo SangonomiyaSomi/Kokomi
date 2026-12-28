@@ -30,7 +30,7 @@ function seed(pet: string, kind: ChannelKind, tl: (s: string, v?: Record<string,
   const s = { ...blank(), kind }
   if ((process.env.MOCK_CHANNELS ?? 'demo') !== 'demo' || pet !== 'main') return { ...s, text: tl('还没设置') }
   if (kind === 'telegram') {
-    return { ...s, secret: { token: 'demo-telegram-token-placeholder' }, state: 'ok', text: tl('已连接'), botName: BOT.telegram,
+    return { ...s, secret: { token: '123456789:AAFakeTokenOnlyForTheMockxxxxxxxxx' }, state: 'ok', text: tl('已连接'), botName: BOT.telegram,
       owner: { id: '4242', name: '阿明', since: Date.now() - 3 * 86400_000 }, groups: [{ id: '-1001', title: '鱼塘', at: Date.now() - 3600_000 }] }
   }
   if (kind === 'qq') return { ...s, secret: { secret: 'mock-qq-secret-0000' }, config: { appId: '102000000' }, state: 'error', text: tl('连不上 QQ，等一下会自己再试') }

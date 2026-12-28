@@ -178,7 +178,7 @@ export function Chat({ showHeader, showActivity }: { showHeader: boolean; showAc
                 <Avatar profile={profile} size={36} />
                 <div className="bubbles">
                   {typing && thinkingOn && <ThinkingLive />}
-                  <TypingDots label={typing ? t('{name}正在输入', { name }) : '心海正在准备语音'} />
+                  <TypingDots label={typing ? t('{name}正在输入', { name }) : t('心海正在准备语音')} />
                 </div>
               </div>
             </li>
@@ -372,13 +372,13 @@ function VoicePlay({ id, text, petId }: { id: string; text: string; petId: strin
   return (
     <div className="voice-row" data-voice-state={state}>
       <button type="button" className="voice-btn" onClick={play}
-        aria-label={state === 'playing' ? '停止朗读（合成语音）' : state === 'loading' ? '取消朗读（合成语音）' : state === 'error' ? '重试朗读（合成语音）' : '朗读这条消息（合成语音）'}>
+        aria-label={state === 'playing' ? t('停止朗读（合成语音）') : state === 'loading' ? t('取消朗读（合成语音）') : state === 'error' ? t('重试朗读（合成语音）') : t('朗读这条消息（合成语音）')}>
         <span className="voice-ic" aria-hidden="true">{state === 'playing' ? '■' : '▶'}</span>
-        {state === 'loading' ? '正在合成…' : state === 'playing' ? '停止' : state === 'error' ? '重试朗读' : '朗读'}
+        {state === 'loading' ? t('正在合成…') : state === 'playing' ? t('停止') : state === 'error' ? t('重试朗读') : t('朗读')}
       </button>
-      <span className="voice-tag" title="由本机 GPT-SoVITS 心海语音模型合成，不是原声记录">合成语音</span>
-      {state === 'error' && <span className="voice-err" role="status">语音暂不可用</span>}
-      {(state === 'loading' || state === 'playing') && voice.queued > 0 && <span className="voice-queue">后续 {voice.queued} 条</span>}
+      <span className="voice-tag" title={t('由本机 GPT-SoVITS 心海语音模型合成，不是原声记录')}>{t('合成语音')}</span>
+      {state === 'error' && <span className="voice-err" role="status">{t('语音暂不可用')}</span>}
+      {(state === 'loading' || state === 'playing') && voice.queued > 0 && <span className="voice-queue">{t('后续 {n} 条', { n: voice.queued })}</span>}
     </div>
   )
 }

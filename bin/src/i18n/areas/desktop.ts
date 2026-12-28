@@ -4,6 +4,8 @@ import type { AreaDict } from '../index.ts'
 
 export default {
   en: {
+    "她正在用浏览器，先等她停下，再打开登录窗口。": "She is using her browser right now. Wait until she stops, then open the login window.",
+    "打不开登录窗口": "Couldn't open the login window",
     '等你在这个窗口里登录，好了点「我好了」': 'Log in in this window, then click "I\'m done"',
     '{name}的浏览器': "{name}'s browser",
     '她的浏览器窗口被关掉了': 'Her browser window was closed',
@@ -39,7 +41,6 @@ export default {
     '正在醒来……': 'Waking up…',
     '在': 'Here',
     '打开 Kokomi': 'Open Kokomi',
-    '暂停她们主动找你': 'Pause their messages to you',
     '暂停她主动找你': 'Pause her messages to you',
     '开机时自动打开': 'Open at Login',
     '彻底退出 Kokomi': 'Quit Kokomi Completely',
@@ -73,6 +74,8 @@ export default {
     '在浏览器里打开': 'Open in Browser',
   },
   'zh-TW': {
+    "她正在用浏览器，先等她停下，再打开登录窗口。": "她正在用瀏覽器，先等她停下來，再開啟登入視窗。",
+    "打不开登录窗口": "打不開登入視窗",
     '等你在这个窗口里登录，好了点「我好了」': '等你在這個視窗裡登入，好了點「我好了」',
     '{name}的浏览器': '{name}的瀏覽器',
     '她的浏览器窗口被关掉了': '她的瀏覽器視窗被關掉了',
@@ -108,7 +111,6 @@ export default {
     '正在醒来……': '正在醒來……',
     '在': '在',
     '打开 Kokomi': '打開 Kokomi',
-    '暂停她们主动找你': '暫停她們主動找你',
     '暂停她主动找你': '暫停她主動找你',
     '开机时自动打开': '開機時自動打開',
     '彻底退出 Kokomi': '徹底結束 Kokomi',
@@ -142,6 +144,8 @@ export default {
     '在浏览器里打开': '在瀏覽器裡打開',
   },
   ja: {
+    "她正在用浏览器，先等她停下，再打开登录窗口。": "彼女はいまブラウザを使っています。止まってからログインウィンドウを開いてください。",
+    "打不开登录窗口": "ログインウィンドウを開けませんでした",
     '等你在这个窗口里登录，好了点「我好了」': 'このウィンドウでログインし、終わったら「完了しました」を押してください',
     '{name}的浏览器': '{name}のブラウザ',
     '她的浏览器窗口被关掉了': 'あの子のブラウザウィンドウが閉じられました',
@@ -177,7 +181,6 @@ export default {
     '正在醒来……': '目を覚ましています…',
     '在': 'オンライン',
     '打开 Kokomi': 'Kokomi を開く',
-    '暂停她们主动找你': 'あの子たちからの通知を一時停止',
     '暂停她主动找你': 'あの子からの通知を一時停止',
     '开机时自动打开': 'ログイン時に自動で開く',
     '彻底退出 Kokomi': 'Kokomi を完全に終了',
@@ -200,7 +203,7 @@ export default {
     '全屏': 'フルスクリーン切り替え',
     '开发者工具': '開発者ツール',
     '窗口': 'ウィンドウ',
-    '最小化': 'しまう',
+    '最小化': '最小化',
     '缩放': '拡大／縮小',
     '聊天窗口': 'チャットウィンドウ',
     '她的浏览器': 'あの子のブラウザ',

@@ -10,7 +10,7 @@ import {
 import './mobile.css'
 
 export interface ConnectScreenProps {
-  /** Called after the user chooses standalone mode or finishes LAN pairing. Defaults to re-running boot(). */
+  /** Called after LAN pairing succeeds. Defaults to re-running boot(). */
   onConnected?: (mode: Exclude<MobileMode, 'unset'>) => void
   /** Optional cancel callback when opened from Settings while a mode is already active. */
   onCancel?: () => void
@@ -67,7 +67,7 @@ export function ConnectScreen({ onConnected, onCancel }: ConnectScreenProps) {
 
   const onAddrChange = (val: string) => {
     setPairErr('')
-    // Smart QR URL extraction: e.g. http://192.168.1.5:5210/#pair=123456
+    // Smart QR URL extraction: e.g. http://192.168.1.5:5211/#pair=123456
     if (/[#?&]pair=\d{4,8}\b/i.test(val)) {
       const parsed = parseServerInput(val)
       if (parsed.serverUrl) setAddr(parsed.serverUrl)
@@ -92,11 +92,6 @@ export function ConnectScreen({ onConnected, onCancel }: ConnectScreenProps) {
     const tm = setTimeout(() => { void runPing(trimmed) }, 550)
     return () => clearTimeout(tm)
   }, [addr])
-
-  const startStandalone = () => {
-    setMobileMode('standalone')
-    finish('standalone')
-  }
 
   const resumeSavedLan = () => {
     if (!savedLan?.serverUrl) return
@@ -154,38 +149,12 @@ export function ConnectScreen({ onConnected, onCancel }: ConnectScreenProps) {
             <img src="/art/app-icon/icon-192.png" alt="" width={68} height={68} />
           </div>
           <h1 id="mc-title" className="mc-brand">Kokomi</h1>
-          <p className="mc-tagline">{t('在手机上养一条有自己小日子的鱼')}</p>
-          <p className="mc-sub">{t('选一种方式开始，以后随时可以在「设置」里切换')}</p>
+          <p className="mc-tagline">{t('在手机上陪心海过她的小日子')}</p>
+          <p className="mc-sub">{t('连上同一个 Wi-Fi 下电脑版 Kokomi，和电脑上的心海共享全部记忆与日常。')}</p>
         </section>
 
         <div className="mc-cards">
-          {/* Card 1: Standalone Phone Mode */}
-          <article className={'mc-card featured' + (curMode === 'standalone' ? ' active' : '')}>
-            <div className="mc-card-head">
-              <span className="mc-card-ic" aria-hidden="true"><Icon name="phone" size={23} /></span>
-              <div className="mc-card-title-wrap">
-                <div className="mc-card-title-row">
-                  <h2>{t('手机直接养鱼')}</h2>
-                  <span className="mc-badge">{t('推荐 · 无需电脑')}</span>
-                </div>
-                <p className="mc-card-desc">
-                  {t('100% 在手机本地运行，填上 DeepSeek、阶跃星辰、Claude、OpenAI 等 API Key 就能孵鱼、聊天、喂零食、看天气换穿搭。')}
-                </p>
-              </div>
-            </div>
-
-            <div className="mc-chips" aria-hidden="true">
-              <span className="mc-chip"><Icon name="spark" size={14} />{t('无需电脑')}</span>
-              <span className="mc-chip"><Icon name="shell" size={14} />{t('本地记忆')}</span>
-            </div>
-
-            <button type="button" className="btn primary mc-cta" onClick={startStandalone}>
-              <span>{curMode === 'standalone' ? t('继续手机独立养鱼') : t('直接开始养鱼')}</span>
-              <Icon name="chevron" size={18} />
-            </button>
-          </article>
-
-          {/* Card 2: Connect to PC over LAN */}
+          {/* LAN only: the phone is a remote UI for Kokomi running on the PC. Standalone mode was removed. */}
           <article className={'mc-card' + (curMode === 'lan' ? ' active' : '')}>
             <div className="mc-card-head">
               <span className="mc-card-ic" aria-hidden="true"><Icon name="monitor" size={23} /></span>
@@ -195,7 +164,7 @@ export function ConnectScreen({ onConnected, onCancel }: ConnectScreenProps) {
                   <span className="mc-badge soft">{t('Wi-Fi 同步')}</span>
                 </div>
                 <p className="mc-card-desc">
-                  {t('连上同一个 Wi-Fi 下电脑正在运行的 Kokomi，和电脑、微信 / QQ / Telegram 共享同一条鱼和全部记忆。')}
+                  {t('用手机和电脑上的心海聊天、看动态与秘密日记。')}
                 </p>
               </div>
             </div>
@@ -222,7 +191,7 @@ export function ConnectScreen({ onConnected, onCancel }: ConnectScreenProps) {
                     spellCheck={false}
                     value={addr}
                     onChange={e => onAddrChange(e.target.value)}
-                    placeholder={t('比如 192.168.1.5:5210 或粘贴 #pair= 链接')}
+                    placeholder={t('比如 192.168.1.5:5211 或粘贴 #pair= 链接')}
                   />
                   <button
                     type="button"
@@ -295,7 +264,6 @@ export function ConnectScreen({ onConnected, onCancel }: ConnectScreenProps) {
           </article>
         </div>
       </div>
-
     </div>
   )
 }
@@ -327,13 +295,13 @@ export function MobileConnectionSection() {
           <span>
             {isLan
               ? t('当前：已连接电脑版（{url}）', { url: lan?.serverUrl.replace(/^https?:\/\//, '') || 'LAN' })
-              : t('当前：手机独立养鱼（数据保存在本机）')}
+              : t('当前：未连接电脑版')}
           </span>
         </div>
       </div>
       <button type="button" className="btn" onClick={openModeSwitcher}>
         <Icon name="link" size={16} />
-        <span>{t('切换连接模式')}</span>
+        <span>{isLan ? t('切换连接模式') : t('连接电脑版（局域网）')}</span>
       </button>
     </div>
   )

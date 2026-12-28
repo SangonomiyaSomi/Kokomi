@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api.ts'
 import { boot, errText, useStore } from '../store.ts'
 import { t } from '../i18n.ts'
-import { isMobileApp, openModeSwitcher, setMobileMode } from '../mobile/bridge.ts'
+import { isMobileApp, openModeSwitcher } from '../mobile/bridge.ts'
 
 export const PAIR_TOKEN_KEY = 'openfish:pairToken'
 
@@ -67,14 +67,6 @@ export function Offline() {
         <p>{t('看看电脑上的 Kokomi 是不是还开着。如果是用手机打开的，确认手机和电脑连的是同一个 Wi-Fi。')}</p>
         {mobile ? (
           <>
-            <button
-              type="button"
-              className="btn primary big"
-              disabled={busy}
-              onClick={() => { setMobileMode('standalone'); void boot() }}
-            >
-              {t('切回手机单机模式')}
-            </button>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
               <button
                 type="button"

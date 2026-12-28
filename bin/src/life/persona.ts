@@ -3,6 +3,7 @@
 import { BACKSTORY, CUSTOM, DISLIKES, HABITS, HATES, HOBBIES, LIKES, MAJORS, OPINIONS, PROJECTS, QUIRKS, STICKERS, presetFor } from './presets/index.ts'
 import { KOKOMI_NAME } from '../core/identity.ts'
 import { type KnowledgeLevel, RELATIONS, SLEEP, TRAITS, knowledgeLevel } from './questions.ts'
+import { KOKOMI_TRAITS } from './kokomi-traits.ts'
 import { clockOf, pick, rng, sample } from './util.ts'
 import { localName } from './lang/index.ts'
 import { foodChoice } from './presets/foods.ts'
@@ -41,8 +42,8 @@ export function buildSheet(answers: Record<string, unknown>, seed: number, lang:
   const traits: Record<string, number> = {}
   for (const t of TRAITS) {
     const v = typeof p === 'number' ? p : p && typeof p === 'object' ? Number((p as Record<string, unknown>)[t.key]) : NaN
-    // 新引导删除性格题：未传值时固定为中间值（不再随机取物种偏向）；旧导入显式传值时仍沿用。
-    traits[t.key] = Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 50
+    // 性格题删除后，未传值时使用心海性格参数（不再随机取物种偏向）；旧导入/旧脚本显式传值时仍沿用。
+    traits[t.key] = Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : (KOKOMI_TRAITS[t.key] ?? 50)
   }
 
   const chosen = Array.isArray(answers.hobbies) ? answers.hobbies.filter(h => HOBBIES.some(d => d.key === h)) as string[] : []
@@ -313,7 +314,7 @@ export function swapLang(persona: string, lang: Lang): string {
 }
 
 const INTROS = [
-  '{u}，见到你真高兴！（能量+10）',
+  '{u}，见到你真高兴！',
 ]
 
 const HAKIMI_INTROS = INTROS

@@ -26,7 +26,8 @@ export function listFiles(root: string): string[] {
       if (n === 'node_modules' || n === 'dist' || n.startsWith('.')) continue
       const p = join(d, n)
       if (statSync(p).isDirectory()) walk(p)
-      else if (/\.(ts|tsx)$/.test(n) && !n.endsWith('.d.ts')) out.push(p)
+      // Tests inside web/src or desktop/src assert on Chinese UI text themselves; they are not user-facing code.
+      else if (/\.(ts|tsx)$/.test(n) && !n.endsWith('.d.ts') && !/\.(test|spec)\.(ts|tsx)$/.test(n)) out.push(p)
     }
   }
   for (const r of ROOTS) walk(join(root, r))

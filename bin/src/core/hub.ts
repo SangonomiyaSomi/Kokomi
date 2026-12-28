@@ -24,7 +24,7 @@ const TIMING = {
 }
 const ACTIVE: Activity['state'][] = ['starting', 'running', 'waiting_user', 'paused']
 // Files of the first pet inside the home (everything else there is shared).
-const MAIN_FILES = ['openfish.db', 'openfish.db-wal', 'openfish.db-shm', 'files', 'pet.json']
+const MAIN_FILES = ['kokomi.db', 'kokomi.db-wal', 'kokomi.db-shm', 'files', 'pet.json']
 
 export class HubError extends Error {
   status: number
@@ -122,7 +122,7 @@ export function createHub(home: string, opts: HubOptions): CoreHub {
       return
     }
     for (let name of names) {
-      if (!/^[\w-]{1,80}$/.test(name) || name === 'main' || !existsSync(join(petsDir, name, 'openfish.db'))) continue
+      if (!/^[\w-]{1,80}$/.test(name) || name === 'main' || !existsSync(join(petsDir, name, 'kokomi.db'))) continue
       const trashed = name.match(/^(p[0-9a-f]{8})-\d{4}-/)?.[1]
       if (trashed && !existsSync(join(petsDir, trashed)) && !row(trashed)) {
         renameSync(join(petsDir, name), join(petsDir, trashed))
@@ -140,7 +140,7 @@ export function createHub(home: string, opts: HubOptions): CoreHub {
         } catch {}
         let hatched = false
         try {
-          const pdb = new DatabaseSync(join(dir, 'openfish.db'), { readOnly: true })
+          const pdb = new DatabaseSync(join(dir, 'kokomi.db'), { readOnly: true })
           try {
             hatched = !!pdb.prepare("SELECT 1 FROM life_kv WHERE k = 'profile'").get()
           } finally {
@@ -337,7 +337,7 @@ export function createHub(home: string, opts: HubOptions): CoreHub {
     }
   }
   function reminderDue(id: string, before: number): boolean {
-    const file = join(dirOf(id), 'openfish.db')
+    const file = join(dirOf(id), 'kokomi.db')
     if (!existsSync(file)) return false
     let d: DatabaseSync | null = null
     try {

@@ -1,5 +1,5 @@
-/* OpenFish Android / Mobile UI: Welcome & Mode Picker + mobile-first frosted-glass polish
-   Matches OpenFish's three themes (light sea-glass, dark desk-lamp, navy night-sea) with ≥44px touch targets. */
+/* Kokomi Android / Mobile UI: Welcome & Mode Picker + mobile-first frosted-glass polish
+   Matches Kokomi's three themes (light sea-glass, dark desk-lamp, navy night-sea) with ≥44px touch targets. */
 
 /* ---------- ConnectScreen (Welcome & Dual-Mode Picker) ---------- */
 .mc-veil {
@@ -595,18 +595,6 @@ html[data-shell="mobile"] body {
   .page {
     max-width: 100%;
     overflow-x: clip;
-  }
-  .onb.ask {
-    flex-direction: column;
-    gap: 20px;
-    padding: calc(20px + env(safe-area-inset-top, 0px)) 16px calc(28px + env(safe-area-inset-bottom, 0px));
-  }
-  .egg-side {
-    width: 100%;
-  }
-  .egg {
-    width: 132px;
-    height: 165px;
   }
 }
 

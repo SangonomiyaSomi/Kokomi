@@ -1,6 +1,10 @@
-// Optional local voice runtime: if bin/tts-framework exists (generated from tools/voice/build_framework.py),
-// link it into release/win-unpacked/resources/tts after electron-builder. When the runtime is absent, skip it:
-// the published installer contains only the desktop application and text features remain available.
+// v10 (2026-12-28): link bin/tts-framework into release/win-unpacked/resources/tts after an electron-builder --dir run.
+//
+// Why: the NSIS single-file installer cannot exceed 2 GB, so the ~9 GB TTS runtime is no longer embedded into the
+// installer (win.extraResources was removed). Instead it ships as split 7z volumes next to the installer
+// (Kokomi-TTS-runtime.7z.001/.002) and installer.nsh extracts them to <installdir>\resources\tts.
+// The plain directory build (release/win-unpacked/Kokomi.exe) still carries the runtime; linking (same volume) is
+// instant and uses no extra disk space. Falls back to copying if hard links are not available.
 import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,8 +20,8 @@ if (dst !== expectedDst || !dst.startsWith(resolve(repoDir, 'release') + sep)) {
   process.exit(1)
 }
 if (!existsSync(join(src, 'tts_server.py')) || !existsSync(join(src, 'runtime', 'python.exe'))) {
-  console.log('[link-tts-framework] local voice runtime not present (bin/tts-framework); skipping. Text features still work.')
-  process.exit(0)
+  console.error('[link-tts-framework] missing framework sources at ' + src + ' (run: python tools/voice/build_framework.py)')
+  process.exit(1)
 }
 
 rmSync(dst, { recursive: true, force: true })

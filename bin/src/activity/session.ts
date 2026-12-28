@@ -9,7 +9,12 @@ import { systemPrompt, wrapUpPrompt } from './prompt.ts'
 import { ADDRESS_KEYS, POPUP_TEXT, declared, judgeKey, judgeTarget, judgeTyping, judgeUrl, type Target, type Verdict } from './safety.ts'
 import { detectCaptcha, detectLogin, pageText, siteName, videoInfo, type Site } from './sites.ts'
 
-export interface Limits { maxMs: number; maxCalls: number }
+export interface Limits {
+  maxMs: number
+  maxCalls: number
+  /** True when the session must stop now for a reason outside the session (e.g. her self-browse quiet hours began). */
+  blocked?: () => boolean
+}
 export interface PaceSpec {
   firstLookMs: [number, number]
   afterActionMs: number
@@ -421,6 +426,7 @@ export function createSession(o: SessionOpts) {
     let lastDecideAt = 0
     for (;;) {
       check()
+      if (o.limits.blocked?.()) return 'limit'
       if (elapsed() >= o.limits.maxMs || calls >= o.limits.maxCalls) return 'limit'
       const minGap = pace().minStepGapMs
       if (minGap > 0 && lastDecideAt > 0 && !inbox.length) {

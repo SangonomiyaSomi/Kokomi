@@ -2,6 +2,7 @@ import { chmodSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createBaseApp, defaultHome } from './core/app.ts'
+import { migrateLegacyDataFiles } from './core/legacy-data.ts'
 import { createAgent } from './core/agent.ts'
 import { recallHistoryTool } from './core/context.ts'
 import { startServer, lanAddresses } from './core/server.ts'
@@ -107,11 +108,11 @@ export function hardenDataDir(home: string): void {
   }
   const files = [
     'config.json', 'pet.json', 'channels.json', 'weather.json',
-    'openfish.db', 'openfish.db-wal', 'openfish.db-shm',
+    'kokomi.db', 'kokomi.db-wal', 'kokomi.db-shm',
     'hub.db', 'hub.db-wal', 'hub.db-shm',
     'rooms.db', 'rooms.db-wal', 'rooms.db-shm',
     'stats.db', 'stats.db-wal', 'stats.db-shm',
-    join('logs', 'openfish.log'), join('logs', 'openfish.log.1'),
+    join('logs', 'kokomi.log'), join('logs', 'kokomi.log.1'),
   ]
   for (const f of files) {
     try {
@@ -127,6 +128,7 @@ export function hardenDataDir(home: string): void {
  */
 export async function startOpenFish(o: StartOptions = {}): Promise<Started> {
   const home = o.home ?? defaultHome()
+  migrateLegacyDataFiles(home)
   if (process.platform !== 'win32') process.umask(0o077)
   hardenDataDir(home)
   const screens = o.screens ? { ...o.screens } : undefined

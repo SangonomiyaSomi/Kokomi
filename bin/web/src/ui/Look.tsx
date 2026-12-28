@@ -69,19 +69,19 @@ export function SizePicker({ preview = true }: { preview?: boolean }) {
   )
 }
 
-/** 简体中文 / 繁體中文 / English, each in its own name, plus "follow the system". Shared by every device (config.ui.language). */
+/** "Follow the system" first, then 简体中文 / 繁體中文 / English / 日本語, each in its own name. Shared by every device (config.ui.language). */
 export function LangPicker({ id = 'lang' }: { id?: string }) {
   useLang()
   const cur = useStore(s => s.config?.ui.language) ?? langPref()
   const pick = (l: LangPref) => { setLangPref(l); void saveSettings({ ui: { language: l } }, true) }
   return (
     <div className="presets" role="radiogroup" aria-labelledby={id + '-h'}>
-      {LANGS.map(l => (
-        <button key={l} type="button" role="radio" lang={l} aria-checked={cur === l} className={'preset' + (cur === l ? ' on' : '')} onClick={() => pick(l)}>{LANG_NAMES[l]}</button>
-      ))}
       <button type="button" role="radio" aria-checked={cur === 'system'} className={'preset' + (cur === 'system' ? ' on' : '')} onClick={() => pick('system')}>
         {t('跟随系统（{name}）', { name: LANG_NAMES[browserLang()] })}
       </button>
+      {LANGS.map(l => (
+        <button key={l} type="button" role="radio" lang={l} aria-checked={cur === l} className={'preset' + (cur === l ? ' on' : '')} onClick={() => pick(l)}>{LANG_NAMES[l]}</button>
+      ))}
     </div>
   )
 }

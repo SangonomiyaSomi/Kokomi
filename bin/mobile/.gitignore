@@ -1,0 +1,11 @@
+# Kokomi Android — 只保留源码/资源；依赖、Gradle 缓存、同步后的网页产物与构建产物不入库
+node_modules/
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/src/main/res/xml/config.xml
+android/capacitor-cordova-android-plugins/

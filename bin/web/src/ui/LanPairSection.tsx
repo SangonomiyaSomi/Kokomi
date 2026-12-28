@@ -101,7 +101,7 @@ export function LanPairSection() {
     ? (info.urls?.length ? info.urls : info.url ? [{ ip: '', name: '', url: info.url, svg: info.svg }] : [])
     : []
   const active = options.find(x => x.ip === selectedIp) ?? options[0] ?? null
-  const port = info?.port ?? config?.server.port ?? 5210
+  const port = info?.port ?? config?.server.port ?? 5211
 
   const copy = async (text: string) => {
     if (await copyText(text)) toast(t('已复制'))

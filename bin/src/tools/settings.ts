@@ -251,7 +251,7 @@ async function plan(app: App, setting: string, value: unknown, lang: Lang): Prom
   if (/bed|wake|作息|几点睡|幾點睡|就寝|起床|睡眠|生活リズム/i.test(setting)) return { refuse: tFor(lang, '几点睡、几点起不用这个改：用 set_bedtime（今晚或者以后每天），不用弹卡片。') } // i18n-ok: words of a setting name
   const away = ELSEWHERE.find(([re]) => re.test(setting))
   if (away) return { refuse: tFor(lang, '这个我自己改不了，要主人自己去{where}改。', { where: where(lang, ...away[1]) }) }
-  return { refuse: tFor(lang, '我能帮着改的只有：脑容量、字的大小、颜色、界面语言、打字速度、主动找你、到点就睡觉、回复前想多久、模型、头像。') + tFor(lang, NAME_LOCKED_MESSAGE) + '。' }
+  return { refuse: tFor(lang, '我能帮着改的只有：脑容量、字的大小、颜色、界面语言、打字速度、主动找你、到点就睡觉、回复前想多久、模型、头像。') + tFor(lang, NAME_LOCKED_MESSAGE) + tFor(lang, '。') }
 }
 
 /** The same steps as PATCH /api/settings (updateSettings), or her own model for a pet that has one. Returns the config after. */

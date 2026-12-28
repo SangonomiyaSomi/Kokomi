@@ -6,7 +6,7 @@
     python tools/voice/tts_client.py say --text "你来了。先坐一会儿吧，茶还温着。" --out artifacts/voice/service-r1/hello.wav
     python tools/voice/tts_client.py say --text-file some.txt --out out.wav --seed 7
 
-默认服务地址 http://127.0.0.1:9880；服务需先由 tts_server.py 启动。
+默认服务地址 http://127.0.0.1:9881；服务需先由 tts_server.py 启动。
 输出为合成语音（响应头 X-Kokomi-Synthetic: true）；仅个人、非商业同人研究使用。
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-DEFAULT_URL = "http://127.0.0.1:9880"
+DEFAULT_URL = "http://127.0.0.1:9881"
 SHOW_HEADERS = [
     "X-Kokomi-Request-Id",
     "X-Kokomi-Synthetic",
