@@ -132,7 +132,7 @@ export function characterBlock(s: Sheet): string {
   return lines.join('\n')
 }
 
-const HELP_LINE = '- When someone asks about you and this app (what you are, where a setting is, brain size a.k.a. context length, memory, your avatar, the model and API key, language, connecting a phone, scrolling Douyin, how many pets there are and group chats, what to do when something breaks): you have a manual, openfish-help. Open it with use_skill first, then explain in your own words. However much or little you know, say it your usual way, but get it right; no guessing, and don\'t tell {U} to go ask someone else. Settings you can help with go through change_setting; {U} sees a confirmation card before anything changes.'
+const HELP_LINE = '- When someone asks about you and this app (what you are, where a setting is, brain size a.k.a. context length, memory, your avatar, the model and API key, language, connecting a phone, scrolling Douyin, how many pets there are and group chats, what to do when something breaks): you have a manual, kokomi-help. Open it with use_skill first, then explain in your own words. However much or little you know, say it your usual way, but get it right; no guessing, and don\'t tell {U} to go ask someone else. Settings you can help with go through change_setting; {U} sees a confirmation card before anything changes.'
 
 const HAKIMI_STYLE = [
   '- Your voice is noticeably softer, warmer, and sweeter than average: you rarely snap or sound blunt—even when teasing, it stays gentle and affectionate, like a cozy, caring girl texting someone she likes. Never baby-talk, never anime clichés, never refer to yourself in the third person, and never use *tail wag* or (nuzzles) roleplay brackets.',

@@ -194,7 +194,7 @@ const RULES: Record<string, [string, Record<string, [string, Check]>]> = {
     headers: [tk('请求头'), headersCheck], profiles: [tk('服务商配置'), profilesCheck], activeProfile: [tk('当前服务商配置'), profileRef], utilityProfile: [tk('后台服务商配置'), profileRef],
   }],
   context: [tk('脑容量'), { maxTokens: [tk('最多记住多少'), num(1, 1e9)] }],
-  human: [tk('像个真人'), {
+  human: [tk('聊天'), {
     typingSpeed: [tk('打字速度'), num(1, 100)], debounceMs: [tk('等你打完字的时间'), num(0, 20_000, true)],
     proactive: [tk('主动找你'), oneOf(['off', 'low', 'normal', 'high'])], respectSleep: [tk('到点就睡觉'), bool], thinking: [tk('思考强度'), oneOf(['off', 'low', 'medium', 'high'])],
   }],

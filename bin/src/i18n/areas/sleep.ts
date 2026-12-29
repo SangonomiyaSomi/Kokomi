@@ -28,7 +28,7 @@ export default {
     '以后 {bed} 睡，{wake} 起': 'From now on: bed {bed}, up {wake}',
     '好了：今晚 {bed} 睡，明早 {wake} 起（只管这一晚，之后还是 {usual} 睡）。': 'Done: bed at {bed} tonight, up at {wake} tomorrow (just this night; after that, back to {usual}).',
     '今晚 {bed} 睡': 'Bed at {bed} tonight',
-    // openfish_settings and change_setting
+    // kokomi_settings and change_setting
     '几点睡、几点起不用这个改：用 set_bedtime（今晚或者以后每天），不用弹卡片。': "Bed and wake-up times aren't changed here: use set_bedtime (tonight or every night), no card needed.",
     '作息：每天 {bed} 睡，{wake} 起': 'Sleep schedule: bed at {bed}, up at {wake}',
     '，下午常睡午觉': ', often a nap in the afternoon',

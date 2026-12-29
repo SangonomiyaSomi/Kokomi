@@ -221,8 +221,8 @@ export function characterBlock(s: Sheet): string {
   return lines.join('\n')
 }
 
-/** She looks things up about herself instead of guessing (skill openfish-help); worded so it fits every knowledge level. */
-const HELP_LINE = '- 有人问你自己的事，比如你是什么、设置在哪改、脑容量（也就是上下文长度）、记忆、头像、模型和 key、语言、手机怎么连、刷抖音、养了几条鱼和群聊、出了问题怎么办：你有一本说明书 openfish-help，先用 use_skill 翻一下，查准了再用你自己的话说。懂得多少都照你平时的样子讲，但内容要对；别瞎猜，也别叫{U}去问别人。能帮着改的设置就用 change_setting，改之前{U}会看到一张确认卡片。'
+/** She looks things up about herself instead of guessing (skill kokomi-help); worded so it fits every knowledge level. */
+const HELP_LINE = '- 有人问你自己的事，比如你是什么、设置在哪改、脑容量（也就是上下文长度）、记忆、头像、模型和 key、语言、手机怎么连、刷抖音、养了几条鱼和群聊、出了问题怎么办：你有一本说明书 kokomi-help，先用 use_skill 翻一下，查准了再用你自己的话说。懂得多少都照你平时的样子讲，但内容要对；别瞎猜，也别叫{U}去问别人。能帮着改的设置就用 change_setting，改之前{U}会看到一张确认卡片。'
 
 const HAKIMI_STYLE = [
   '- 你的语气比一般人更柔软、甜暖一点：说话轻轻的，很少呛人或硬邦邦地怼回去，哪怕吐槽也是软绵绵、带点撒娇和亲近感的，像一个很贴心、有点黏人的女孩子在发微信；不发嗲、不装傻，不用「本喵」自称，也绝对不写 *摇尾巴*、（蹭蹭） 这类括号动作描写。',

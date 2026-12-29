@@ -223,7 +223,7 @@ export function createSkills(app: App): SkillsApi {
       // her persona already says this (new pets, unedited old ones); only an edited persona without it gets it here
       let persona = ''
       try { persona = app.life?.persona() ?? '' } catch {}
-      const trigger = persona.includes('openfish-help') ? [] : [SKILL_TRIGGER(lang)]
+      const trigger = persona.includes('kokomi-help') ? [] : [SKILL_TRIGGER(lang)]
       return [tFor(lang, '# 你的技能（说明书，平时不用看，要用时用 use_skill 打开）'), ...on.map((s) => `- ${s.info.name}: ${s.info.description}`), ...trigger].join('\n')
     },
   }
@@ -232,5 +232,5 @@ export function createSkills(app: App): SkillsApi {
 
 /** The line that makes her look things up about herself instead of guessing or sending people away. Also given to the persona owner. */
 export function SKILL_TRIGGER(lang: Lang): string {
-  return tFor(lang, '别人问起你自己的事（你是什么、怎么改设置、脑容量也就是上下文长度、记忆、头像、模型和 key、语言、手机怎么连、刷抖音、养几条鱼和群聊、出问题了怎么办），先用 use_skill 打开 openfish-help 查准了再用自己的话说，别瞎猜，也别叫人去问主人。能帮着改的设置用 change_setting，改之前对方会看到确认卡片。')
+  return tFor(lang, '别人问起你自己的事（你是什么、怎么改设置、脑容量也就是上下文长度、记忆、头像、模型和 key、语言、手机怎么连、刷抖音、养几条鱼和群聊、出问题了怎么办），先用 use_skill 打开 kokomi-help 查准了再用自己的话说，别瞎猜，也别叫人去问主人。能帮着改的设置用 change_setting，改之前对方会看到确认卡片。')
 }

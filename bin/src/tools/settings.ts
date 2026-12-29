@@ -1,4 +1,4 @@
-// She knows herself: use_skill reads her help pages, openfish_settings tells her the current settings,
+// She knows herself: use_skill reads her help pages, kokomi_settings tells her the current settings,
 // change_setting changes a harmless one after the user clicked 允许 on a card. Keys, addresses and switches that
 // reach outside (LAN, computer use, workspace, approvals) are never hers to change: she says where to click.
 import fs from 'node:fs'
@@ -80,12 +80,12 @@ const SETTINGS = ['context_length', 'font_size', 'theme', 'language', 'typing_sp
 /** The chat row for use_skill: a help topic by its title in the page's language (「查说明：好几条鱼、群聊」), not pets.md. */
 function skillLabel(name: string, file: string): string {
   if (!file) return t('查说明书')
-  if (name === 'openfish-help' && /^[\w-]+(\.md)?$/.test(file)) {
+  if (name === 'kokomi-help' && /^[\w-]+(\.md)?$/.test(file)) {
     const f = file.replace(/\.md$/, '') + '.md'
     const dir = { 'zh-CN': '', 'zh-TW': 'zh-TW/', en: 'en/', ja: 'ja/' }[getLang()]
     for (const p of [dir + f, f]) {
       try {
-        const head = fs.readFileSync(BUILTIN_DIR + 'openfish-help/' + p, 'utf8').match(/^# (.+)$/m)?.[1]?.trim()
+        const head = fs.readFileSync(BUILTIN_DIR + 'kokomi-help/' + p, 'utf8').match(/^# (.+)$/m)?.[1]?.trim()
         if (head) return t('查说明：{name}', { name: short(head, 24) })
       } catch {}
     }
@@ -109,7 +109,7 @@ const ELSEWHERE: [RegExp, string[]][] = [
   [/self_?start|自己去刷/i, [tk('设置'), tk('电脑操作'), tk('闲着的时候可以自己去刷')]],
   [/desktop|screen|屏幕/i, [tk('设置'), tk('电脑操作'), tk('让她用你真正的屏幕')]],
   [/computer|browser|minutes|电脑|浏览器/i, [tk('设置'), tk('电脑操作')]],
-  [/knowledge|level|认知|懂/i, [tk('设置'), tk('她'), tk('她懂多少东西')]],
+  [/knowledge|level|认知|懂/i, [tk('设置'), tk('她'), tk('心海懂多少东西')]],
   [/persona|人设/i, [tk('设置'), tk('人设')]],
   [/sound|提示音/i, [tk('设置'), tk('外观'), tk('新消息提示音')]],
   [/notif|通知/i, [tk('设置'), tk('外观'), tk('系统通知')]],
@@ -269,7 +269,7 @@ async function apply(app: App, patch: DeepPartial<Config> & { petProvider?: PetP
   return next
 }
 
-/** 作息 and the weather place for openfish_settings (round 4). */
+/** 作息 and the weather place for kokomi_settings (round 4). */
 function sleepLines(app: App, lang: Lang): string[] {
   const out: string[] = []
   try {
@@ -291,11 +291,11 @@ function sleepLines(app: App, lang: Lang): string[] {
 export function selfTools(app: App): Tool[] {
   const useSkill: Tool = {
     name: 'use_skill',
-    description: '打开一个技能（说明书）来看。技能目录在系统说明里。别人问起你自己（你是什么、设置在哪、怎么改、记忆、头像、模型、语言、手机连接、刷抖音、几条鱼和群聊、出了问题）先用它查 openfish-help，不要凭印象猜，也不要叫人去问主人。不给 file 就看目录；file 可以是目录里的文件名，也可以是几个关键词。',
+    description: '打开一个技能（说明书）来看。技能目录在系统说明里。别人问起你自己（你是什么、设置在哪、怎么改、记忆、头像、模型、语言、手机连接、刷抖音、几条鱼和群聊、出了问题）先用它查 kokomi-help，不要凭印象猜，也不要叫人去问主人。不给 file 就看目录；file 可以是目录里的文件名，也可以是几个关键词。',
     parameters: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: '技能名，比如 openfish-help' },
+        name: { type: 'string', description: '技能名，比如 kokomi-help' },
         file: { type: 'string', description: '要看的文件，比如 context.md；不知道就不填，先看目录' },
       },
       required: ['name'],
@@ -312,7 +312,7 @@ export function selfTools(app: App): Tool[] {
   }
 
   const readSettings: Tool = {
-    name: 'openfish_settings',
+    name: 'kokomi_settings',
     description: '看你自己现在的设置：脑容量（上下文长度）和用了多少、模型和服务商、回复前想多久、界面语言、颜色、字的大小、打字速度、主动找人、睡觉、几点睡几点起、天气看的是哪里、今天用了多少 token、认知档位、头像、电脑操作和手机连接的开关、版本号。不会给出任何 key。',
     parameters: { type: 'object', properties: {} },
     label: () => t('看了看自己的设置'),
@@ -349,7 +349,7 @@ export function selfTools(app: App): Tool[] {
 
   const change: Tool = {
     name: 'change_setting',
-    description: '帮对方改你自己的一项设置。对方会先看到一张确认卡片（从什么改成什么），点了允许才改，改完马上生效。只能改这几样：context_length 脑容量（128k、256k、512k、max 或数字）、font_size 字的大小（80%~160%、bigger、smaller）、theme 颜色（system、light、dark、navy）、language 界面语言（zh-CN、zh-TW、en、ja、system）、typing_speed 打字速度（每秒几个字、faster、slower）、proactive 主动找人（off、low、normal、high）、sleep 到点就睡觉（on、off）、thinking 回复前想多久（off、low、medium、high）、model 同一家服务商里的模型、avatar 只认唯一内置的心海默认头像（kokomi），旧的预设头像已经下线。名字固定为「珊瑚宫心海」，不能修改，改名不在可改范围，别答应帮改名字。key、接口地址、换服务商、工作文件夹、动电脑前问不问、手机连接、电脑操作开关、认知档位、人设都改不了，告诉对方去哪里点（查 openfish-help）。对方没同意就照实说没改。',
+    description: '帮对方改你自己的一项设置。对方会先看到一张确认卡片（从什么改成什么），点了允许才改，改完马上生效。只能改这几样：context_length 脑容量（128k、256k、512k、max 或数字）、font_size 字的大小（80%~160%、bigger、smaller）、theme 颜色（system、light、dark、navy）、language 界面语言（zh-CN、zh-TW、en、ja、system）、typing_speed 打字速度（每秒几个字、faster、slower）、proactive 主动找人（off、low、normal、high）、sleep 到点就睡觉（on、off）、thinking 回复前想多久（off、low、medium、high）、model 同一家服务商里的模型、avatar 只认唯一内置的心海默认头像（kokomi），旧的预设头像已经下线。名字固定为「珊瑚宫心海」，不能修改，改名不在可改范围，别答应帮改名字。key、接口地址、换服务商、工作文件夹、动电脑前问不问、手机连接、电脑操作开关、认知档位、人设都改不了，告诉对方去哪里点（查 kokomi-help）。对方没同意就照实说没改。',
     parameters: {
       type: 'object',
       properties: {

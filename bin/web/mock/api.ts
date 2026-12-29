@@ -213,7 +213,7 @@ async function questions(lang?: string | null): Promise<OnboardingQuestion[]> {
 }
 
 const skills: SkillInfo[] = [
-  { name: 'openfish-help', description: '关于 OpenFish 自己：每个设置在哪、怎么连手机、换头像、换模型、调脑容量', source: 'builtin', enabled: true },
+  { name: 'kokomi-help', description: '关于 OpenFish 自己：每个设置在哪、怎么连手机、换头像、换模型、调脑容量', source: 'builtin', enabled: true },
   { name: 'recipes', description: '家常菜的做法，问她做饭的时候用', source: 'user', enabled: true },
   { name: 'broken-one', description: '', source: 'user', enabled: false, error: 'SKILL.md 开头要有 --- 包起来的 name 和 description' },
 ]

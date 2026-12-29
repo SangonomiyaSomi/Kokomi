@@ -290,7 +290,7 @@ export function attachStats(app: { home: string; petId?: string; db?: { close():
 }
 
 
-/** One line for openfish_settings in her language: today's tokens of hers and of all pets (the page has the rest). */
+/** One line for kokomi_settings in her language: today's tokens of hers and of all pets (the page has the rest). */
 export function usageLine(app: { home: string; petId?: string }, lang: Lang): string {
   try {
     const { pet, all } = openStats(statsRoot(app.home, app.petId)).day(app.petId ?? 'main')

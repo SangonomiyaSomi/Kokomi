@@ -9,7 +9,7 @@ import { t, tk, num, fmtCompact, useLang, LANGS, LANG_NAMES } from '../i18n.ts'
 import { Dialog } from './Viewer.tsx'
 import { Avatar } from './Avatar.tsx'
 import { LangHeading, LangPicker, SizePicker, ThemePicker } from './Look.tsx'
-import { fmtCtx, ModelSetup, PetModelPicker } from './ModelSetup.tsx'
+import { fmtCtx, ModelSetup } from './ModelSetup.tsx'
 import { McpSection } from './McpSettings.tsx'
 import { LanPairSection } from './LanPairSection.tsx'
 import { BackupSection } from './BackupSection.tsx'
@@ -297,7 +297,7 @@ function PetSection({ name, config }: { name: string; config: Config }) {
   }
 
   return (
-    <Section id="s-pet" title={t('她')} desc={t('{name}的头像、懂多少东西、说哪种话，还有她用的模型。', { name })}>
+    <Section id="s-pet" title={t('她')} desc={t('{name}的头像、懂多少东西、说哪种话。', { name })}>
       <div className="avatar-row field">
         <Avatar profile={profile} size={64} />
         <button type="button" className="btn" onClick={() => set({ avatarPicker: true })}>{t('换头像')}</button>
@@ -309,7 +309,7 @@ function PetSection({ name, config }: { name: string; config: Config }) {
         </div>
       </div>
       <fieldset className="field">
-        <legend className="field-label">{t('她懂多少东西')}<small>{t('认知档位')}</small></legend>
+        <legend className="field-label">{t('心海懂多少东西')}<small>{t('认知档位')}</small></legend>
         <div className="choice-grid three">
           {opts.map(o => (
             <label key={o.value} className={'choice' + (level === o.value ? ' on' : '')}>
@@ -322,7 +322,6 @@ function PetSection({ name, config }: { name: string; config: Config }) {
         <small className="hint">{t('超出这个水平的东西她是真的不懂。换一个档位，她从下一句话开始按新的水平来懂事情。')}</small>
       </fieldset>
       <PetLang config={config} name={name} />
-      <PetModelPicker config={config} name={name} />
     </Section>
   )
 }
@@ -384,7 +383,7 @@ function HumanSection({ config, name }: { config: Config; name: string }) {
   const h = config.human
   const [speed, setSpeed] = useState(h.typingSpeed)
   return (
-    <Section id="s-human" title={t('像个真人')} desc={t('这些决定{name}打字有多快、会不会主动找你。', { name })}>
+    <Section id="s-human" title={t('聊天')} desc={t('这些决定{name}打字有多快、会不会主动找你。', { name })}>
       <div className="field">
         <span className="field-label" id="lbl-speed">{t('打字速度')}<small>{t('大约每秒 {n} 个字', { n: speed })}</small></span>
         <div className="slider-row">

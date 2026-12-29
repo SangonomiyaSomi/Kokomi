@@ -5,7 +5,7 @@ import type { App, LlmToolDef, Tool } from '../types.ts'
 import type { Store } from './store.ts'
 import { recallForRoom } from './privacy.ts'
 
-const BORROWED = ['web_search', 'web_fetch', 'current_time', 'use_skill', 'openfish_settings']
+const BORROWED = ['web_search', 'web_fetch', 'current_time', 'use_skill', 'kokomi_settings']
 
 export type RoomToolOutput = string | { text: string; images?: string[] }
 export interface RoomTool { def: LlmToolDef; run(args: any, signal: AbortSignal): Promise<RoomToolOutput> }
