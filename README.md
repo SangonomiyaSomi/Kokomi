@@ -4,7 +4,7 @@ Kokomi（珊瑚宫心海）是一款本地优先的 Windows 桌面陪伴应用�
 
 > 本项目是个人同人作品，与米哈游 / HoYoverse 没有隶属、赞助或认可关系。角色、素材与第三方软件的权利归各自权利人；许可与来源见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
-[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
 ## 下载与安装
 
@@ -129,8 +129,8 @@ npm run dist:win:installer   # release/Kokomi-0.1.0-alpha.2-win-x64.exe
 
 ## 许可
 
-- Kokomi 原创内容（原创人设、文档、前端与工具等）按根目录 [LICENSE](LICENSE) 的 **MIT + No Capture License（MITNC-1.1）** 发布。`NC` 指 No Capture，不是 NonCommercial；该许可属于源码可得许可（非 OSI 开源），具体授权、排除对象与条件以 `LICENSE` 原文为准。
-- 桌面端基于 OpenFish 0.7.4 的衍生部分沿用上游 **MITNC-1.0**，许可全文见 `bin/LICENSE` 与 `bin/desktop/LICENSE`；上游来源、第三方组件与素材权利见 [NOTICE.md](NOTICE.md)。
+- Kokomi 原创内容（原创人设、文档、前端与工具等）按根目录 [LICENSE](LICENSE) 的 **MIT + NO CLAUDE License（MITNC-1.0）** 发布，与上游 OpenFish 使用同一许可证。该许可属于源码可得许可（非 OSI 开源），具体授权、排除对象与条件以 `LICENSE` 原文为准。
+- 桌面端基于 OpenFish 0.7.4，衍生部分沿用上游同版 **MITNC-1.0** 及原版权声明；上游许可全文见 `bin/LICENSE` 与 `bin/desktop/LICENSE`。上游来源、第三方组件与素材权利见 [NOTICE.md](NOTICE.md)。
 - 使用、修改、分发或商业使用前请阅读 `LICENSE`、`NOTICE.md` 与相关第三方许可；角色、素材与第三方软件的权利仍归各自权利人。
 
 ## 致谢

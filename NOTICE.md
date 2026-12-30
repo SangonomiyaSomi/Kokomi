@@ -1,6 +1,6 @@
 # Kokomi 来源与第三方声明
 
-Kokomi（心海）桌面端是一个基于 OpenFish 0.7.4 的独立衍生作品。Kokomi 原创内容（原创人设、文档、前端与工具等）按根目录 `LICENSE` 的 **MIT + No Capture License（MITNC-1.1）** 发布；其中衍生自 OpenFish 0.7.4 的桌面端与后端的兼容/衍生部分继续沿用上游 **MITNC-1.0**，其许可全文见 `bin/LICENSE` 与 `bin/desktop/LICENSE`。若各许可文本存在差异，以相应许可文件为准。
+Kokomi（心海）桌面端是一个基于 OpenFish 0.7.4 的独立衍生作品。Kokomi 原创内容（原创人设、文档、前端与工具等）按根目录 `LICENSE` 的 **MIT + NO CLAUDE License（MITNC-1.0）** 发布，与上游 OpenFish 使用同一许可证；其中衍生自 OpenFish 0.7.4 的桌面端与后端的兼容/衍生部分沿用上游 **MITNC-1.0** 及原版权声明，许可全文见 `bin/LICENSE` 与 `bin/desktop/LICENSE`。根目录 `LICENSE` 的版权人署名为原创内容作者 SangonomiyaSomi，上游衍生文件继续保留 Eas00000n 的版权署名；各文件的版权与授权以相应许可原文为准。
 
 ## 随应用使用的第三方组件
 
