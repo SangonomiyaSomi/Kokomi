@@ -2,7 +2,9 @@
 
 Kokomi（珊瑚宫心海）是一款本地优先的 Windows 桌面陪伴应用：Electron 外壳、React / Vite 界面与本地 Node 服务组成完整桌面程序，支持文字对话、长期记忆、作息与主动问候、主题与字号自定义、自绘标题栏、星轨启动与首次引导、可选本地语音，以及“闲着的时候可以自己去刷”的浏览玩法与免打扰时段。另提供 Android 客户端，作为连接 Windows 端的局域网入口。
 
-> 本项目是个人、非商业同人作品，与米哈游 / HoYoverse 没有隶属、赞助或认可关系。角色、素材与第三方软件的权利归各自权利人；许可与来源见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
+> 本项目是个人同人作品，与米哈游 / HoYoverse 没有隶属、赞助或认可关系。角色、素材与第三方软件的权利归各自权利人；许可与来源见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
+
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE)
 
 ## 下载与安装
 
@@ -127,7 +129,9 @@ npm run dist:win:installer   # release/Kokomi-0.1.0-alpha.2-win-x64.exe
 
 ## 许可
 
-- Kokomi 桌面端按根目录 [LICENSE](LICENSE) 授权，为个人、非商业同人作品；桌面端基于 OpenFish 0.7.4（MITNC-1.0），上游许可与第三方组件见 [NOTICE.md](NOTICE.md)、`bin/LICENSE` 与 `bin/desktop/LICENSE`。
+- Kokomi 原创内容（原创人设、文档、前端与工具等）按根目录 [LICENSE](LICENSE) 的 **MIT + No Capture License（MITNC-1.1）** 发布。`NC` 指 No Capture，不是 NonCommercial；该许可属于源码可得许可（非 OSI 开源），具体授权、排除对象与条件以 `LICENSE` 原文为准。
+- 桌面端基于 OpenFish 0.7.4 的衍生部分沿用上游 **MITNC-1.0**，许可全文见 `bin/LICENSE` 与 `bin/desktop/LICENSE`；上游来源、第三方组件与素材权利见 [NOTICE.md](NOTICE.md)。
+- 使用、修改、分发或商业使用前请阅读 `LICENSE`、`NOTICE.md` 与相关第三方许可；角色、素材与第三方软件的权利仍归各自权利人。
 
 ## 致谢
 

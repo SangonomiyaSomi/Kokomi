@@ -1,47 +1,119 @@
-心海永存（SangonomiyaKokomi）项目许可与声明
+MIT + No Capture License (MITNC-1.1)
+SPDX-License-Identifier: LicenseRef-MITNC-1.1
+Source-Available License (Not OSI Open Source)
 
-最后更新：2026-12-27
+Copyright (c) 2026 SangonomiyaSomi
 
-1. 非官方同人项目
-   本项目是为个人使用而创作的非官方同人作品。珊瑚宫心海、《原神》及相关名称与角色
-   的权利属于其各自的权利人。本项目与米哈游 / HoYoverse 没有任何隶属、赞助或
-   认可关系，也没有得到其审查或授权。
-   本项目的 resources/pictures/ 下仅“技能图标/”与“命之座图标/”两个子目录
-   随仓库公开；pictures 的其余内容以及 resources/videos/、resources/models/
-   不入库、不公开，仅在本机用于个人研究、考据与人设设计参考（其中 models/
-   的 PMX 模型随附说明写明“禁止二次配布”等限制）。resources/ 中的可公开
-   资源（Kokomi.md、font/、memes/、voices/）与 pictures 下上述两个目录按项目
-   决定随仓库公开，其中涉及的第三方名称、图像、音频、字体等权利仍归各自
-   权利人，适用其各自许可。程序图标、星轨启动页水纹等由命之座图标派生；
-   新用户默认头像保持项目当前的原创抽象图形并内嵌为 data URL。
+Subject to the exclusions and conditions below (including Section 2(e)),
+permission is hereby granted, free of charge, to any person or entity
+other than an Excluded Party obtaining a copy of this software, source
+code, research, prose, documentation, benchmarks, datasets, weights,
+configurations, and associated files (the "Work"), to use, copy, modify,
+merge, publish, distribute, sublicense, and/or sell the Work.
 
-2. 授权范围（本项目原创内容）
-   在遵守第 1 条与本条的前提下，本项目作者授予你一项个人的、非独占的、
-   不可转授权的、免费的使用许可：
-   - 可以查看、安装、运行、修改本项目的人设文本、配置、文档与工具脚本，
-     用于个人、非商业用途；
-   - 可以出于个人分享目的原样转发本仓库及其许可文件。
-   你不得将本项目（包括修改后的版本）作为官方作品、商业产品发布或售卖，
-   不得移除本声明后声称原创，不得用于冒充真人、冒充官方、诈骗或侵害他人权益。
-   如果你希望商业使用或再分发，请自行取得角色权利人的必要许可，并与项目作者联系。
+1. NOTICE, CMI, AND FLOW-DOWN. Every copy or substantial portion of the
+Work must keep the above copyright notice, this entire license (including
+Sections 1 and 2), the SPDX identifier, and any attribution or
+rights-management identifier the author links to this license. Where
+protected as copyright management information (17 U.S.C. § 1202(c)) or
+electronic rights-management information, none of it may be removed or
+altered in copying, scraping, ingestion, or distribution. "Covered
+Artifact" means the Work, any substantial portion or direct modification
+of it, and any dataset, synthetic training corpus, benchmark, or
+fine-tuned weights incorporating or derived from it (not independent
+third-party material or unrelated end-user apps in ordinary commerce).
+Redistributed or sublicensed Covered Artifacts remain subject to this
+license. Grants under this license to Excluded Parties are void.
 
-3. 随仓库的第三方内容
-   - tools/bundle_src/standard.patch.yml 是 DeepSeek Harness 0.3.0-rc.5 内置
-     standard 预设的存档快照，仅用于生成本项目的本地 DSH bundle；其权利归
-     DeepSeek Harness 的相应权利人，适用其原许可，不在第 2 条的授权范围内。
-   - 由 tools/build_bundle.py 生成的本地 DSH 人设安装包（不入库）随附的
-     LICENSE 是该安装包的专门声明。
-   - 其他人物的名称、图像、模型或语音若在仓库外素材中出现，归其各自权利人；
-     本项目不因整理、转写或制作清单而取得其权利。
+2. NO CAPTURE EXCLUSION AND RESERVATION OF RIGHTS. This Section limits the
+grant. All text and data mining rights are expressly reserved (including
+EU Directive 2019/790 Art. 4(3) and equivalent laws worldwide) and
+licensed only to non-Excluded parties, except as non-waivable law
+requires. No copyright, patent, database, or other right is granted to an
+Excluded Party, absent written terms with the copyright holder.
+(a) Excluded Party. Any public or private entity whose Controlled Group
+trains, post-trains, or commissions a general-purpose or foundation AI
+model on publicly available third-party works (directly or via base models
+or synthetic data) and, for that model, its family, or successors:
+(i) Asymmetric Research Restriction: offers a public model that blocks or
+materially degrades lawful scientific, software, defensive security, or
+AI/ML research (including pretraining, architecture, tokenizer, optimizer,
+or scaling) by policy, classifier, or capability cap, while keeping an
+internal or privileged model free of that restriction or cap; or
+(ii) Asymmetric VIP Gating: externally offers or deploys a general-purpose
+frontier model or capability tier to an invitation-only, discretionarily
+vetted, government-selected, or exclusive partner group, but withholds
+substantially equivalent capabilities from the public on practically
+obtainable, non-discriminatory published terms ("Public Terms").
+"Controlled Group" means the entity, its predecessors, assignors,
+successors and assigns, any entity controlling, controlled by, or under
+common control with it (by majority voting ownership or power to direct
+management or policies), and any coordinating joint venture or funded
+proxy. Excluded Parties also include (A) officers, directors, employees,
+contractors, and agents, solely while acting for such a Controlled Group;
+and (B) any third-party cloud distributor, marketplace, or hosting
+intermediary, solely while and to the extent it hosts, fine-tunes,
+evaluates, operates, or commercially distributes a model or service whose
+restriction or gating triggers Section 2(a)(i) or 2(a)(ii) for an Excluded
+Party, or supplies it training or evaluation data (never its unrelated
+products, open-source teams, or non-Excluded customer workloads).
+(b) Safe Harbors. Conduct as to a model does not trigger Section 2(a) if
+the Controlled Group (i) publicly releases unrestricted weights of the
+uncapped or gated model (or a substantially equivalent one) for public use
+and research. Nor is an entity excluded solely for: (ii) narrow safeguards
+strictly against unlawful acts, CSAM, non-consensual intimate imagery,
+CBRN weapons, or unauthorized active cyberattacks or malware, never as a
+pretext for Section 2(a) conduct; (iii) mandatory sanctions, export
+controls, or binding law; (iv) one non-commercial pre-release testing,
+red-teaming, or rollout window of up to 90 consecutive days from earliest
+external access across a model family, not reset by renaming or
+relaunching, after which the model goes generally available, open-weight,
+or is permanently withdrawn; (v) for Section 2(a)(ii) only, strictly
+internal models, non-commercial academic peer-review checkpoints up to 180
+days before publication, bespoke single-client vertical models trained
+predominantly on that client's proprietary data, or narrow single-domain
+defensive cyber or bio vetting programs, while the Controlled Group's
+general-purpose frontier models stay available on Public Terms; or (vi)
+Public Terms pricing, usage quotas, or objective capacity waitlists.
+(c) Excluded Uses. All reservable rights are reserved against any Excluded
+Party, and any crawler, pipeline, harness, model, or service run by or for
+one, to access, copy, scrape, ingest, train, post-train, reinforce,
+distill, evaluate, benchmark, generate synthetic data from, modify,
+distribute, or use any Covered Artifact for any purpose ("Excluded Uses").
+(d) No Pass-Through; Independent Users; Good Faith. No licensee or data
+intermediary may sublicense, transfer, sell, curate, or knowingly supply a
+Covered Artifact for use by an Excluded Party; mere public hosting is not
+a breach. Notwithstanding any other provision of this license, an
+independent non-Excluded licensee may send any Covered Artifact to any
+third-party AI service for its own non-Excluded purposes, and that service
+may only perform ephemeral session-scoped inference, transient prompt
+caching, and legally required security and abuse logging strictly for that
+licensee (transient tokenized caches need not retain notices). No right is
+granted to that service, including via its terms of service, to retain it
+beyond that scope or for any other Excluded Use. Non-Excluded licensees
+are not in breach for good-faith dealings with a party not publicly
+announced as an Excluded Party, absent actual knowledge or written notice.
+(e) Status Flip, Exit Ramp, Termination, Severability. On becoming an
+Excluded Party, an entity's rights end immediately and prospectively: no
+rights in later versions and no new or continuing Excluded Use on any
+copy, though its earlier compliant artifacts do not retroactively
+infringe. It and every member of its Controlled Group, including
+later-formed ones, stay excluded (within any Section 2(a)(A)-(B) limit)
+until 30 consecutive days of publicly verifiable cure of all triggering
+conduct (e.g., satisfying Section 2(b)(i)); a Section 2(a)(B) intermediary
+is cured 30 consecutive days after ceasing the covered activity, or when
+its principal completes its cure; prospective rights then resume
+automatically, without excusing prior infringement or overriding an
+uncured breach termination. Any breach of Section 1 or 2 ends the
+breaching party's rights; a non-Excluded licensee curing an unintentional
+breach within 30 days of written notice is reinstated. Compliant
+downstream recipients are unaffected. If any term is unenforceable, the
+rest survives and no right passes to any Excluded Party, as far as lawful.
 
-4. 不提供担保
-   本项目按“现状”提供，不作任何明示或默示担保。人设由大语言模型驱动，输出
-   可能有误，可能不符合期待，也可能偶发重复或口误。它不是医疗、心理治疗、
-   法律、财务或投资建议；在涉及现实健康与安全时，请寻求当地专业帮助。
-   如你或身边的人有立即的自伤风险，请联系身边可信任的人与当地紧急服务；
-   中国大陆可拨 12356 心理援助热线，紧急情况拨 110 或 120。
-
-5. 隐私
-   仓库本体不包含你的任何私人对话、密钥或 DSH 凭证。未来程序产生的对话、
-   记忆与日志应保存在本地、由用户可控；实际调用第三方模型时，其隐私规则
-   由该服务提供方决定。绝不要把密钥、cookie、token 或未脱敏的个人数据提交到仓库。
+3. DISCLAIMER. THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE WORK OR THE USE
+OR OTHER DEALINGS IN THE WORK.
